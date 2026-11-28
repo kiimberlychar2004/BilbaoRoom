@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<!--
+  WebGL page template for Bilbao Room.
+  Unity fills in the parts wrapped in triple curly braces when it builds (so never write those braces
+  in a comment!). Lines starting with #if are Unity build conditions.
+  The game fills the whole page, so it also fits nicely inside an <iframe> on the portfolio.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2520; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #fdf7ef; }
+    #unity-canvas { display: block; width: 100%; height: 100%; background: #2b2520; outline: none; }
+
+    /* Loading screen */
+    #loading { position: fixed; inset: 0; display: flex; flex-direction: column;
+               align-items: center; justify-content: center; gap: 14px; background: #2b2520; }
+    #loading .title { font-size: 22px; letter-spacing: .04em; }
+    #bar { width: min(260px, 60vw); height: 6px; border-radius: 99px; background: #4a4038; overflow: hidden; }
+    #fill { width: 0%; height: 100%; background: #e9b872; transition: width .2s; }
+
+    /* "Click to walk in" hint, shown until the first click */
+    #hint { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+            padding: 10px 18px; border-radius: 99px; background: rgba(20, 16, 13, .72);
+            font-size: 14px; white-space: nowrap; pointer-events: none; display: none; }
+
+    /* Phones: no keyboard + mouse, so explain instead of loading 30 MB */
+    #mobile { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+              text-align: center; padding: 24px; background: #2b2520; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+
+  <div id="loading">
+    <div class="title">Bilbao Room</div>
+    <div id="bar"><div id="fill"></div></div>
+  </div>
+  <div id="hint">Click to walk in · WASD to move · mouse to look · Esc to let go</div>
+  <div id="mobile">Bilbao Room is a walk-around 3D space.<br>Open it on a computer with a keyboard and mouse.</div>
+
+  <script>
+    var isPhone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    var canvas  = document.getElementById("unity-canvas");
+
+    if (isPhone) {
+      document.getElementById("loading").style.display = "none";
+      document.getElementById("mobile").style.display = "flex";
+    } else {
+      var loader = document.createElement("script");
+      loader.src = "Build/{{{ LOADER_FILENAME }}}";
+      loader.onload = function () {
+        createUnityInstance(canvas, {
+          dataUrl: "Build/{{{ DATA_FILENAME }}}",
+          frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_WASM
+          codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if MEMORY_FILENAME
+          memoryUrl: "Build/{{{ MEMORY_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+          symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+          productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+          productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        }, function (progress) {
+          document.getElementById("fill").style.width = (100 * progress) + "%";
+        }).then(function () {
+          document.getElementById("loading").style.display = "none";
+          document.getElementById("hint").style.display = "block";
+        }).catch(function (message) {
+          document.querySelector("#loading .title").textContent = "Couldn't load the room: " + message;
+        });
+      };
+      document.body.appendChild(loader);
+
+      // Hide the hint after the first click (that click also captures the mouse for looking around).
+      canvas.addEventListener("click", function () {
+        document.getElementById("hint").style.display = "none";
+        canvas.focus();
+      });
+    }
+  </script>
+</body>
+</html>
