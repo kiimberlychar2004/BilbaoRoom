@@ -11,6 +11,7 @@
 
 using System.IO;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
@@ -121,5 +122,49 @@ public static class PortfolioBuild
 
         // Our own page (Assets/WebGLTemplates/Portfolio): full-size canvas, loading bar, controls hint.
         PlayerSettings.WebGL.template = "PROJECT:Portfolio";
+
+        MakeWebGraphicsLighter();
+    }
+
+    // The web build uses the "Balanced" quality level (Project Settings > Quality, WebGL column),
+    // which uses this URP settings file. The editor uses "High Fidelity", so it isn't affected.
+    const string WebPipelinePath = "Assets/Settings/URP-Balanced.asset";
+
+    // Browsers are much slower than the editor: switch off the expensive extras for the web build.
+    static void MakeWebGraphicsLighter()
+    {
+        var urp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(WebPipelinePath);
+        if (urp == null)
+        {
+            Debug.LogWarning("Couldn't find " + WebPipelinePath + " - web graphics settings not changed.");
+            return;
+        }
+
+        // SerializedObject edits the same fields you'd see in the Inspector.
+        var settings = new SerializedObject(urp);
+        settings.FindProperty("m_SupportsHDR").boolValue = false;          // not needed: no bloom/glow effects
+        settings.FindProperty("m_MSAA").intValue = 1;                      // no anti-aliasing (costly in browsers)
+        settings.FindProperty("m_SoftShadowsSupported").boolValue = false; // hard-edged sun shadows are much cheaper
+        settings.FindProperty("m_ShadowDistance").floatValue = 12f;        // room is 5.5 m long; 50 m wasted detail
+        settings.ApplyModifiedPropertiesWithoutUndo();
+
+        // Turn off SSAO (soft contact shadows) - the single most expensive effect in the browser.
+        SerializedProperty renderers = settings.FindProperty("m_RendererDataList");
+        for (int i = 0; i < renderers.arraySize; i++)
+        {
+            var data = renderers.GetArrayElementAtIndex(i).objectReferenceValue as ScriptableRendererData;
+            if (data == null) continue;
+            foreach (ScriptableRendererFeature feature in data.rendererFeatures)
+            {
+                if (feature != null && feature.GetType().Name.Contains("AmbientOcclusion"))
+                {
+                    feature.SetActive(false);
+                    EditorUtility.SetDirty(data);
+                }
+            }
+        }
+
+        EditorUtility.SetDirty(urp);
+        AssetDatabase.SaveAssets();
     }
 }
