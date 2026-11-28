@@ -43,6 +43,25 @@
   <div id="mobile">Bilbao Room is a walk-around 3D space.<br>Open it on a computer with a keyboard and mouse.</div>
 
   <script>
+    // Fix for sudden sideways camera snaps in Chrome/Edge:
+    // when the mouse is captured, Chrome sometimes reports one huge fake mouse jump.
+    // Asking for "unadjustedMovement" (raw mouse input) avoids it. Unity doesn't ask for it,
+    // so we wrap the browser's pointer-lock function to add it (and fall back if unsupported).
+    (function () {
+      var originalLock = HTMLCanvasElement.prototype.requestPointerLock;
+      if (!originalLock) return;
+      HTMLCanvasElement.prototype.requestPointerLock = function () {
+        var element = this;
+        try {
+          var result = originalLock.call(element, { unadjustedMovement: true });
+          if (result && result.catch) result.catch(function () { originalLock.call(element); });
+          return result;
+        } catch (e) {
+          return originalLock.call(element);
+        }
+      };
+    })();
+
     var isPhone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
     var canvas  = document.getElementById("unity-canvas");
 
