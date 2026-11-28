@@ -22,6 +22,18 @@ using Object = UnityEngine.Object;
 
 public static class BlockoutBuilder
 {
+    // ---------- Key layout numbers (change one, then rebuild) ----------
+    // Bathroom length along Z, from the entry wall to the OUTSIDE of its back wall.
+    // The bed's head is against that wall, so this also sets the gap between the bed and the window:
+    // 5.5 - 3.1 - 2.05 = 0.35 m, just enough for the suitcase (as in the photos).
+    const float BathLength = 3.1f;
+    const float BedLength  = 2.05f;
+    const float BedStart   = BathLength;              // bed head Z
+    const float BedEnd     = BathLength + BedLength;  // bed foot Z
+    // Bathroom door opening in the corridor-side wall.
+    const float BathDoorStart = 0.575f;               // Z where the opening starts (centred on Z 1.0)
+    const float BathDoorEnd   = 1.425f;               // 0.85 m wide
+
     [MenuItem("Bilbao/Build Block-out")]
     public static void Build()
     {
@@ -86,10 +98,10 @@ public static class BlockoutBuilder
         // Lowered ceiling (bulkhead) over the entry, kitchen and bathroom - bottom at 2.25 m.
         // The upper cabinets and wardrobe run up to meet it.
         Box(p, "Bulkhead_Kitchen", 0.75f, 2.375f, 1.4f,  1.5f, 0.25f, 2.8f, CeilingWhite);
-        Box(p, "Bulkhead_Bath",    2.1f,  2.375f, 1.0f,  1.2f, 0.25f, 2.0f, CeilingWhite);
+        Box(p, "Bulkhead_Bath",    2.1f,  2.375f, BathLength / 2f,  1.2f, 0.25f, BathLength, CeilingWhite);
 
         // AC grille on the bulkhead face (seen above the bed-head wall in photo 1).
-        Box(p, "AC_Vent", 2.1f, 2.375f, 2.006f,  0.6f, 0.12f, 0.012f, Grey, solid: false);
+        Box(p, "AC_Vent", 2.1f, 2.375f, BathLength + 0.006f,  0.6f, 0.12f, 0.012f, Grey, solid: false);
 
         // Two round downlights in the main room ceiling (photo 4).
         Cyl(p, "Downlight_1", 1.35f, 2.495f, 3.6f,  0.1f, 0.01f, WhiteGloss);
@@ -113,51 +125,59 @@ public static class BlockoutBuilder
         Box(p, "Jacket",      0.3f, 1.35f, 0.07f,   0.4f,  0.65f, 0.1f,  Navy,  solid: false);
 
         // Thermostat and socket on the bathroom's outer wall, facing the bed (photo 1).
-        Box(p, "Thermostat",  1.62f, 1.5f, 2.005f,  0.08f, 0.08f, 0.01f, WhiteGloss, solid: false);
-        Box(p, "BedSocket",   2.45f, 0.8f, 2.005f,  0.15f, 0.08f, 0.01f, WhiteGloss, solid: false);
+        Box(p, "Thermostat",  1.62f, 1.5f, BathLength + 0.005f,  0.08f, 0.08f, 0.01f, WhiteGloss, solid: false);
+        Box(p, "BedSocket",   2.45f, 0.8f, BathLength + 0.005f,  0.15f, 0.08f, 0.01f, WhiteGloss, solid: false);
 
-        // Cardboard box on the floor by the wardrobe (photos 1 and 5).
-        Box(p, "CardboardBox", 0.9f, 0.15f, 2.95f,  0.4f, 0.3f, 0.3f, Cardboard);
+        // Cardboard box on the floor by the wardrobe, just past the corridor (photos 1 and 5).
+        Box(p, "CardboardBox", 0.85f, 0.15f, BathLength + 0.2f,  0.4f, 0.3f, 0.3f, Cardboard);
     }
 
     // ======================================================================
-    // Bathroom: hollow room X 1.5-2.7, Z 0-2.0, with a door in its corridor-side wall
+    // Bathroom: hollow room X 1.5-2.7, Z 0-BathLength, with a door in its corridor-side wall.
+    // Layout from photos 2+3: standing in the doorway, the sink + mirror are straight ahead
+    // (the mirror reflects the door), the toilet is to the right against the entry wall,
+    // and the shower is to the left, toward the bed end.
     // ======================================================================
     static void BuildBathroom(Transform p)
     {
-        // Corridor-side wall (X 1.5-1.6), with a 0.85 m door opening at Z 0.1-0.95.
-        Box(p, "Wall_Front_A",    1.55f, 1.125f, 0.05f,   0.1f, 2.25f, 0.1f,  WallWhite);
-        Box(p, "Wall_Front_B",    1.55f, 1.125f, 1.475f,  0.1f, 2.25f, 1.05f, WallWhite);
-        Box(p, "Wall_AboveDoor",  1.55f, 2.175f, 0.525f,  0.1f, 0.15f, 0.85f, WallWhite);
+        float backInner = BathLength - 0.1f;      // inside face of the back wall
+        float frontBLen = BathLength - BathDoorEnd;
+
+        // Corridor-side wall (X 1.5-1.6), with the door opening between BathDoorStart and BathDoorEnd.
+        Box(p, "Wall_Front_A",   1.55f, 1.125f, BathDoorStart / 2f,               0.1f, 2.25f, BathDoorStart, WallWhite);
+        Box(p, "Wall_Front_B",   1.55f, 1.125f, BathDoorEnd + frontBLen / 2f,     0.1f, 2.25f, frontBLen,     WallWhite);
+        Box(p, "Wall_AboveDoor", 1.55f, 2.175f, (BathDoorStart + BathDoorEnd) / 2f, 0.1f, 0.15f, BathDoorEnd - BathDoorStart, WallWhite);
         // Back wall (the bed's head is against its outside).
-        Box(p, "Wall_Back",       2.15f, 1.125f, 1.95f,   1.1f, 2.25f, 0.1f,  WallWhite);
+        Box(p, "Wall_Back",      2.15f, 1.125f, BathLength - 0.05f,  1.1f, 2.25f, 0.1f, WallWhite);
 
         // Cream tiles on the inside faces (thin panels so the outside stays white).
-        Box(p, "Tiles_Outer",  2.695f, 1.125f, 0.95f,   0.01f, 2.25f, 1.9f,  Tile, solid: false);
-        Box(p, "Tiles_Entry",  2.15f,  1.125f, 0.005f,  1.1f,  2.25f, 0.01f, Tile, solid: false);
-        Box(p, "Tiles_Back",   2.15f,  1.125f, 1.895f,  1.1f,  2.25f, 0.01f, Tile, solid: false);
-        Box(p, "Tiles_Front",  1.605f, 1.125f, 1.425f,  0.01f, 2.25f, 0.95f, Tile, solid: false);
+        Box(p, "Tiles_Outer",   2.695f, 1.125f, backInner / 2f,     0.01f, 2.25f, backInner, Tile, solid: false);
+        Box(p, "Tiles_Entry",   2.15f,  1.125f, 0.005f,             1.1f,  2.25f, 0.01f,     Tile, solid: false);
+        Box(p, "Tiles_Back",    2.15f,  1.125f, backInner - 0.005f, 1.1f,  2.25f, 0.01f,     Tile, solid: false);
+        Box(p, "Tiles_Front_A", 1.605f, 1.125f, BathDoorStart / 2f, 0.01f, 2.25f, BathDoorStart, Tile, solid: false);
+        Box(p, "Tiles_Front_B", 1.605f, 1.125f, (BathDoorEnd + backInner) / 2f, 0.01f, 2.25f, backInner - BathDoorEnd, Tile, solid: false);
 
-        // Sliding oak door, parked open beside the opening on the corridor side (photo 5).
-        Box(p, "SlidingDoor",  1.475f, 1.05f, 1.4f,   0.04f, 2.1f, 0.9f,  Oak);
-        Box(p, "DoorRail",     1.47f,  2.14f, 1.0f,   0.04f, 0.05f, 1.9f, Steel, solid: false);
-        Cyl(p, "DoorPull",     1.452f, 1.0f,  1.03f,  0.06f, 0.005f, Steel, axis: 'x');
+        // Sliding oak door, parked open beside the opening, toward the bed (photo 5).
+        Box(p, "SlidingDoor", 1.475f, 1.05f, BathDoorEnd + 0.45f,  0.04f, 2.1f, 0.9f, Oak);
+        Box(p, "DoorRail",    1.47f,  2.14f, BathDoorStart + 0.9f, 0.04f, 0.05f, 1.9f, Steel, solid: false);
+        Cyl(p, "DoorPull",    1.452f, 1.0f,  BathDoorEnd + 0.08f,  0.06f, 0.005f, Steel, axis: 'x');
 
-        // Shower in the far corner: tray 1.0 x 0.8, glass on two sides (photo 2).
-        Box(p, "ShowerTray",   2.2f,  0.04f, 1.5f,   1.0f,  0.08f, 0.8f,  WhiteGloss);
-        Glass(Box(p, "ShowerGlass_Front", 2.2f, 1.04f, 1.1f,  1.0f, 1.9f, 0.01f, GlassMat));
-        Glass(Box(p, "ShowerGlass_Side",  1.7f, 1.04f, 1.5f,  0.01f, 1.9f, 0.8f, GlassMat));
-        Box(p, "ShowerFrame_Front", 2.2f, 1.99f, 1.1f,  1.0f, 0.03f, 0.03f, Steel, solid: false);
-        Box(p, "ShowerFrame_Side",  1.7f, 1.99f, 1.5f,  0.03f, 0.03f, 0.8f, Steel, solid: false);
-        Box(p, "ShowerFrame_Post",  1.7f, 1.04f, 1.1f,  0.03f, 1.9f, 0.03f, Steel, solid: false);
-        Box(p, "ShowerRail",   2.675f, 1.3f,  1.5f,   0.02f, 1.0f,  0.02f, Steel, solid: false);
-        Cyl(p, "ShowerHead",   2.62f,  1.85f, 1.5f,   0.12f, 0.02f, Steel);
+        // Shower in the far corner against the back wall: tray 1.0 x 1.0, glass on two sides (photo 2).
+        float showerZ = backInner - 0.5f; // centre of the tray
+        Box(p, "ShowerTray",   2.2f,  0.04f, showerZ,  1.0f, 0.08f, 1.0f, WhiteGloss);
+        Glass(Box(p, "ShowerGlass_Front", 2.2f, 1.04f, showerZ - 0.5f,  1.0f, 1.9f, 0.01f, GlassMat));
+        Glass(Box(p, "ShowerGlass_Side",  1.7f, 1.04f, showerZ,         0.01f, 1.9f, 1.0f, GlassMat));
+        Box(p, "ShowerFrame_Front", 2.2f, 1.99f, showerZ - 0.5f,  1.0f, 0.03f, 0.03f, Steel, solid: false);
+        Box(p, "ShowerFrame_Side",  1.7f, 1.99f, showerZ,         0.03f, 0.03f, 1.0f, Steel, solid: false);
+        Box(p, "ShowerFrame_Post",  1.7f, 1.04f, showerZ - 0.5f,  0.03f, 1.9f, 0.03f, Steel, solid: false);
+        Box(p, "ShowerRail",   2.675f, 1.3f,  showerZ,  0.02f, 1.0f, 0.02f, Steel, solid: false);
+        Cyl(p, "ShowerHead",   2.62f,  1.85f, showerZ,  0.12f, 0.02f, Steel);
 
-        // Wall-hung sink with mirror above, on the outer wall next to the shower.
-        Box(p, "Sink",         2.5f,  0.8f,  0.9f,   0.4f,  0.15f, 0.4f,  WhiteGloss);
-        Cyl(p, "SinkPipe",     2.62f, 0.55f, 0.9f,   0.05f, 0.35f, Steel);
-        Box(p, "SinkTap",      2.66f, 0.92f, 0.9f,   0.06f, 0.08f, 0.03f, Steel, solid: false);
-        Box(p, "Mirror",       2.688f, 1.45f, 0.9f,  0.01f, 0.65f, 0.5f,  MirrorMat, solid: false); // memory spot
+        // Wall-hung sink with mirror above, on the outer wall straight across from the door.
+        Box(p, "Sink",         2.5f,  0.8f,  1.0f,   0.4f,  0.15f, 0.4f,  WhiteGloss);
+        Cyl(p, "SinkPipe",     2.62f, 0.55f, 1.0f,   0.05f, 0.35f, Steel);
+        Box(p, "SinkTap",      2.66f, 0.92f, 1.0f,   0.06f, 0.08f, 0.03f, Steel, solid: false);
+        Box(p, "Mirror",       2.688f, 1.45f, 1.0f,  0.01f, 0.65f, 0.5f,  MirrorMat, solid: false); // memory spot
 
         // Toilet against the entry wall, towel shelf above it (photo 3).
         Box(p, "ToiletTank",   2.2f, 0.6f,  0.1f,    0.36f, 0.4f,  0.18f, WhiteGloss);
@@ -267,32 +287,36 @@ public static class BlockoutBuilder
     }
 
     // ======================================================================
-    // Bed: X 1.725-2.675, Z 2.0-4.05, head against the bathroom wall
+    // Bed: X 1.725-2.675, head against the bathroom wall (Z = BedStart), foot near the window
     // ======================================================================
     static void BuildBed(Transform p)
     {
-        Box(p, "BedBase",      2.2f, 0.175f, 3.025f,  0.95f, 0.35f, 2.05f, Oak);   // with drawers
-        Box(p, "DrawerGap",    1.724f, 0.175f, 3.025f, 0.002f, 0.3f, 0.006f, Black, solid: false);
-        Box(p, "DrawerHandle_1", 1.72f, 0.25f, 2.55f, 0.015f, 0.015f, 0.15f, Black, solid: false);
-        Box(p, "DrawerHandle_2", 1.72f, 0.25f, 3.5f,  0.015f, 0.015f, 0.15f, Black, solid: false);
-        Box(p, "Mattress",     2.2f, 0.45f, 3.025f,   0.9f,  0.2f,  2.0f,  Bedding); // memory object
-        Box(p, "Pillow",       2.2f, 0.6f,  2.25f,    0.6f,  0.1f,  0.35f, Bedding, solid: false);
+        float mid = BedStart + BedLength / 2f;
+        Box(p, "BedBase",      2.2f, 0.175f, mid,  0.95f, 0.35f, BedLength, Oak);   // with drawers
+        Box(p, "DrawerGap",    1.724f, 0.175f, mid, 0.002f, 0.3f, 0.006f, Black, solid: false);
+        Box(p, "DrawerHandle_1", 1.72f, 0.25f, BedStart + 0.55f, 0.015f, 0.015f, 0.15f, Black, solid: false);
+        Box(p, "DrawerHandle_2", 1.72f, 0.25f, BedStart + 1.5f,  0.015f, 0.015f, 0.15f, Black, solid: false);
+        Box(p, "Mattress",     2.2f, 0.45f, mid,               0.9f, 0.2f, 2.0f,  Bedding); // memory object
+        Box(p, "Pillow",       2.2f, 0.6f,  BedStart + 0.25f,  0.6f, 0.1f, 0.35f, Bedding, solid: false);
 
-        // Oak panel on the wall along the bed (photo 1).
-        Box(p, "WallPanel",    2.69f, 0.5f, 3.1f,   0.02f, 1.0f, 2.2f, Oak, solid: false);
+        // Oak panel on the wall along the bed, up to the window wall (photo 1).
+        float panelLen = 5.5f - BedStart;
+        Box(p, "WallPanel",    2.69f, 0.5f, BedStart + panelLen / 2f,  0.02f, 1.0f, panelLen, Oak, solid: false);
 
         // Small open oak cubby on the wall above the bed head (photo 5).
-        Box(p, "Cubby_Back",   2.69f, 1.75f, 2.2f,   0.02f, 0.3f,  0.3f,  Oak, solid: false);
-        Box(p, "Cubby_Top",    2.55f, 1.89f, 2.2f,   0.3f,  0.02f, 0.3f,  Oak, solid: false);
-        Box(p, "Cubby_Bottom", 2.55f, 1.61f, 2.2f,   0.3f,  0.02f, 0.3f,  Oak, solid: false);
-        Box(p, "Cubby_Side1",  2.55f, 1.75f, 2.06f,  0.3f,  0.3f,  0.02f, Oak, solid: false);
-        Box(p, "Cubby_Side2",  2.55f, 1.75f, 2.34f,  0.3f,  0.3f,  0.02f, Oak, solid: false);
+        float cz = BedStart + 0.2f;
+        Box(p, "Cubby_Back",   2.69f, 1.75f, cz,          0.02f, 0.3f,  0.3f,  Oak, solid: false);
+        Box(p, "Cubby_Top",    2.55f, 1.89f, cz,          0.3f,  0.02f, 0.3f,  Oak, solid: false);
+        Box(p, "Cubby_Bottom", 2.55f, 1.61f, cz,          0.3f,  0.02f, 0.3f,  Oak, solid: false);
+        Box(p, "Cubby_Side1",  2.55f, 1.75f, cz - 0.14f,  0.3f,  0.3f,  0.02f, Oak, solid: false);
+        Box(p, "Cubby_Side2",  2.55f, 1.75f, cz + 0.14f,  0.3f,  0.3f,  0.02f, Oak, solid: false);
 
-        // Luggage between the bed end and the window, flip-flops by the bed.
-        Box(p, "Suitcase",     2.4f,  0.325f, 4.35f,  0.42f, 0.65f, 0.25f, Black);  // memory object
-        Box(p, "Backpack",     1.95f, 0.225f, 4.4f,   0.3f,  0.45f, 0.2f,  Black);
-        Box(p, "FlipFlop_L",   1.55f, 0.01f,  2.6f,   0.1f,  0.02f, 0.26f, Brown, solid: false);
-        Box(p, "FlipFlop_R",   1.66f, 0.01f,  2.63f,  0.1f,  0.02f, 0.26f, Brown, solid: false);
+        // Suitcase standing in the snug gap between the bed foot and the window wall.
+        Box(p, "Suitcase",     2.2f,  0.325f, (BedEnd + 5.5f) / 2f,  0.42f, 0.65f, 0.25f, Black); // memory object
+        // Bags on the floor beside the bed, near the window (photo 5); flip-flops by the bed.
+        Box(p, "Backpack",     1.55f, 0.225f, 4.95f,  0.2f,  0.45f, 0.3f,  Black);
+        Box(p, "FlipFlop_L",   1.55f, 0.01f,  BedStart + 0.5f,   0.1f, 0.02f, 0.26f, Brown, solid: false);
+        Box(p, "FlipFlop_R",   1.66f, 0.01f,  BedStart + 0.53f,  0.1f, 0.02f, 0.26f, Brown, solid: false);
     }
 
     // ======================================================================
@@ -329,7 +353,7 @@ public static class BlockoutBuilder
         AddLight(p, "Ceiling_Light_1", LightType.Point, 1.35f, 2.3f, 3.6f, warmWhite, 1.2f, 4f);
         AddLight(p, "Ceiling_Light_2", LightType.Point, 1.35f, 2.3f, 4.6f, warmWhite, 1.2f, 4f);
         AddLight(p, "Corridor_Light",  LightType.Point, 1.05f, 2.1f, 0.8f, warmWhite, 0.8f, 3f);
-        AddLight(p, "Bathroom_Light",  LightType.Point, 2.15f, 2.1f, 0.9f, warmWhite, 0.9f, 2.5f);
+        AddLight(p, "Bathroom_Light",  LightType.Point, 2.15f, 2.1f, BathLength / 2f, warmWhite, 0.9f, 3f);
 
         for (int i = 0; i < 3; i++) // shine down onto the counter
             AddLight(p, "UnderCabinet_" + (i + 1), LightType.Spot, 0.28f, 1.47f, 1.35f + i * 0.55f, warm, 2f, 1.3f);
