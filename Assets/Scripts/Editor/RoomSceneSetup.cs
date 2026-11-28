@@ -1,11 +1,11 @@
 // RoomSceneSetup.cs
-// Editor-only helper: adds the menu item  Bilbao > Set Up Room Scene
-// One click does all of this:
-//   1. Makes a new scene and saves it as Assets/Scenes/BilbaoRoom.unity
-//   2. Builds the grey-box room (uses BlockoutBuilder.Build)
-//   3. Removes the default Main Camera and adds the Starter Assets first-person player
-//   4. Puts the player just inside the entry door, facing the window
-//   5. Saves the scene and makes it the scene that opens in builds
+// Editor-only helper. Adds two menu items:
+//
+//   Bilbao > Set Up Room Scene   - builds the whole scene from scratch:
+//       new scene -> grey-box room -> first-person player at the entry -> player fitted to you -> save
+//
+//   Bilbao > Fit Player To Me    - only re-applies the body size / eye height / field of view
+//       to the player in the scene that's open now (use this later, so you don't lose your work).
 
 using UnityEngine;
 using UnityEditor;
@@ -19,6 +19,13 @@ public static class RoomSceneSetup
 
     // Where the player starts: middle of the corridor, just inside the entry door.
     static readonly Vector3 PlayerStart = new Vector3(1.05f, 0.1f, 0.5f);
+
+    // ---------- Your body (change these numbers to taste) ----------
+    const float BodyWidth  = 0.43f; // shoulder width in metres
+    const float BodyHeight = 1.65f; // your height in metres
+    const float EyeHeight  = 1.54f; // eyes are ~11 cm below the top of your head
+    const float FieldOfView = 70f;  // how wide you see (Starter Assets uses 40, which feels zoomed in)
+    const float NearClip    = 0.05f; // how close things can be before the camera cuts through them
 
     [MenuItem("Bilbao/Set Up Room Scene")]
     public static void SetUp()
@@ -60,42 +67,87 @@ public static class RoomSceneSetup
         PrefabUtility.UnpackPrefabInstance(player, PrefabUnpackMode.OutermostRoot, InteractionMode.AutomatedAction);
 
         // 4. Move the capsule (the body you walk with) to the entry. Default facing is +Z = toward the window.
-        foreach (Transform t in player.GetComponentsInChildren<Transform>())
-        {
-            if (t.name == "PlayerCapsule")
-            {
-                t.position = PlayerStart;
-                MakePersonSized(t.gameObject);
-                break;
-            }
-        }
+        Transform capsule = FindByName(player.transform, "PlayerCapsule");
+        if (capsule != null) capsule.position = PlayerStart;
 
-        // 5. Save, and make this the scene builds start in.
+        // 5. Fit the body and camera to you.
+        FitPlayer();
+
+        // 6. Save, and make this the scene builds start in.
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
 
         Debug.Log("BilbaoRoom scene ready. Press Play to walk around.");
     }
 
-    // Starter Assets' capsule is 1 m wide (radius 0.5) - too wide for the 0.9 m corridor.
-    // A real person is ~0.5 m across the shoulders, so shrink it to that.
-    // (Done here, not in the Starter Assets prefab, so re-importing Starter Assets won't undo it.)
-    static void MakePersonSized(GameObject capsule)
+    [MenuItem("Bilbao/Fit Player To Me")]
+    public static void FitPlayerMenu()
     {
-        const float radius = 0.25f; // 0.5 m wide
-        const float height = 1.7f;  // body height; the camera (eye) height is set separately on PlayerCameraRoot
-
-        CharacterController controller = capsule.GetComponent<CharacterController>();
-        if (controller != null)
+        if (FitPlayer())
         {
-            controller.radius = radius;
-            controller.height = height;
-            // Keep the capsule's bottom where Starter Assets had it (0.07 below the feet point).
-            controller.center = new Vector3(0f, height / 2f - 0.07f, 0f);
+            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            EditorSceneManager.SaveOpenScenes();
+        }
+    }
+
+    // Applies the body/eye/FOV numbers above to the player in the open scene.
+    // Returns false if there's no Starter Assets player in the scene.
+    static bool FitPlayer()
+    {
+        GameObject capsule = GameObject.Find("PlayerCapsule");
+        if (capsule == null)
+        {
+            EditorUtility.DisplayDialog("No player found",
+                "There's no 'PlayerCapsule' in this scene. Run Bilbao > Set Up Room Scene first.", "OK");
+            return false;
         }
 
+        // --- Body: the invisible capsule that bumps into walls ---
+        // Starter Assets' default is 1 m wide - too wide for the 0.9 m corridor.
+        float radius = BodyWidth / 2f;
+        CharacterController controller = capsule.GetComponent<CharacterController>();
+        Undo.RecordObject(controller, "Fit Player");
+        controller.radius = radius;
+        controller.height = BodyHeight;
+        // Keep the capsule's bottom where Starter Assets had it (0.07 below the feet point).
+        controller.center = new Vector3(0f, BodyHeight / 2f - 0.07f, 0f);
+
         // The ground check is a small sphere at the feet; keep it the same width as the body.
-        StarterAssets.FirstPersonController fps = capsule.GetComponent<StarterAssets.FirstPersonController>();
-        if (fps != null) fps.GroundedRadius = radius;
+        var fps = capsule.GetComponent<StarterAssets.FirstPersonController>();
+        Undo.RecordObject(fps, "Fit Player");
+        fps.GroundedRadius = radius;
+
+        // --- Eyes: the camera follows this point ---
+        // The capsule's own position sits ~0.09 above the floor, so subtract that.
+        Transform eyes = FindByName(capsule.transform, "PlayerCameraRoot");
+        if (eyes != null)
+        {
+            Undo.RecordObject(eyes, "Fit Player");
+            eyes.localPosition = new Vector3(0f, EyeHeight - 0.09f, 0f);
+        }
+
+        // --- Field of view: set on the Cinemachine camera, which controls the real camera ---
+        GameObject followCam = GameObject.Find("PlayerFollowCamera");
+        Component vcam = followCam != null ? followCam.GetComponent("CinemachineVirtualCamera") : null;
+        if (vcam != null)
+        {
+            // SerializedObject edits the same fields you'd see in the Inspector.
+            var so = new SerializedObject(vcam);
+            so.FindProperty("m_Lens.FieldOfView").floatValue = FieldOfView;
+            so.FindProperty("m_Lens.NearClipPlane").floatValue = NearClip;
+            so.ApplyModifiedProperties();
+        }
+
+        Debug.Log("Player fitted: " + BodyWidth + " m wide, " + BodyHeight + " m tall, eyes at "
+                  + EyeHeight + " m, FOV " + FieldOfView + ".");
+        return true;
+    }
+
+    // Finds a child (or grandchild...) by name.
+    static Transform FindByName(Transform root, string name)
+    {
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            if (t.name == name) return t;
+        return null;
     }
 }
