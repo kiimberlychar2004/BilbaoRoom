@@ -2,7 +2,7 @@
 
 **A small, walkable 3D keepsake of the student room I lived in for three months on exchange in Bilbao, Spain.**
 
-I didn't want to forget it, so I'm rebuilding it in Unity at real scale from my own photos and measurements. You can walk around it in first person, and "memory objects" in the room (a red pot on the hob, the cork board above the desk, the suitcase by the window...) open the photos, sounds and notes that go with them.
+I didn't want to forget it, so I'm rebuilding it in Unity at real scale from my own photos and measurements. You can already walk around it in first person. Next, I'm turning objects in the room (a red pot on the hob, the cork board above the desk, the suitcase by the window...) into "memory objects" that hold the photos, sounds and notes from those months.
 
 > 🚧 **Work in progress.** The room is blocked out and walkable; the memory interactions are being built now.
 
@@ -16,7 +16,7 @@ I didn't want to forget it, so I'm rebuilding it in Unity at real scale from my 
 
 - **One room, first person.** WASD + mouse to walk and look around.
 - **Built at real scale.** 1 Unity unit = 1 metre. The room is 2.7 m × 5.5 m; every piece of furniture is placed from measurements and checked against reference photos.
-- **Memory objects.** Look at one and press **E** to see a photo, hear a sound or read a note.
+- **Memory objects** *(in progress).* The plan: look at one and press **E** to see a photo, hear a sound or read a note.
 - **Stylised but recognisable.** Simple shapes, textured with crops from my real photos. Not photoreal; the goal is that it *feels* like the room.
 
 ## Status
