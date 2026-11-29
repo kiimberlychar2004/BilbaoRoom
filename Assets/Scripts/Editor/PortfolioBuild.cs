@@ -308,6 +308,10 @@ public static class PortfolioBuild
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
         PlayerSettings.WebGL.decompressionFallback = true;
         PlayerSettings.WebGL.dataCaching = true; // repeat visits load faster
+        // Give each build's files unique names (from their contents). Right after publishing, GitHub Pages
+        // can briefly serve a mix of old and new files; with unique names a visitor always gets one
+        // complete build or the other, never a mix (which crashes the game).
+        PlayerSettings.WebGL.nameFilesAsHashes = true;
 
         // Our own page (Assets/WebGLTemplates/Portfolio): full-size canvas, loading bar, controls hint.
         PlayerSettings.WebGL.template = "PROJECT:Portfolio";
