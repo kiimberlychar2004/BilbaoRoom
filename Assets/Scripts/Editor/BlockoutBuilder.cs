@@ -69,6 +69,7 @@ public static class BlockoutBuilder
         BuildLaptop(r);
         BuildVlogDetails(r);
         BuildOpenables(r);
+        BuildMemoryCameras(r);
         AimSunThroughWindow();
 
         Selection.activeGameObject = room;
@@ -954,6 +955,7 @@ public static class BlockoutBuilder
         bc.center = new Vector3(d / 2f, cy, cz);
         bc.size = new Vector3(d, h, w);
         col.isStatic = true;
+        col.layer = 2;   // "Ignore Raycast": doesn't hide the E prompts of things inside (still blocks walking)
     }
 
     // A hinged oak door on a cupboard front. The returned object is the hinge pivot (it rotates);
@@ -978,6 +980,79 @@ public static class BlockoutBuilder
         foreach (Transform t in pivot.GetComponentsInChildren<Transform>(true))
             t.gameObject.isStatic = false;    // it moves, so no static batching / baked lighting
         return door;
+    }
+
+    // ======================================================================
+    // Memory cameras: my DJI Osmo Pocket 3 (References/dji camera.png), the camera I vlogged Spain with.
+    // Each one is a collectible that plays a video memory (MemoryCamera.cs + MemoryPlayer.cs):
+    //   1. inside the upper-left kitchen cupboard (open the door first)  -> 10 May 2026, 23:41
+    //   2. on the shelf above the desk, at the window end                -> 9 May 2026, 12:36
+    // The videos are in Assets/StreamingAssets/Videos (converted from the DJI exports in Assets/Videos).
+    //
+    // Bilbao > Add Memory Cameras  adds them to the open room (no rebuild). Running it again replaces them.
+    // ======================================================================
+    [MenuItem("Bilbao/Add Memory Cameras")]
+    public static void AddMemoryCamerasToOpenRoom()
+    {
+        GameObject room = GameObject.Find("Room");
+        if (room == null)
+        {
+            EditorUtility.DisplayDialog("No room found", "Open the BilbaoRoom scene first.", "OK");
+            return;
+        }
+        materialCache.Clear();
+        Undo.SetCurrentGroupName("Add Memory Cameras");
+        BuildMemoryCameras(room.transform);
+        PhotoTextures.Apply();   // rounds the camera's edges too (also saves the scene)
+        Debug.Log("Added the memory cameras.");
+    }
+
+    static void BuildMemoryCameras(Transform room)
+    {
+        RemoveByName(room, "Memories");
+        Transform m = Group(room, "Memories");
+        Undo.RegisterCreatedObjectUndo(m.gameObject, "Add Memory Cameras");
+
+        // The cupboard bodies' invisible colliders go on "Ignore Raycast", so the camera's prompt inside
+        // an open cupboard isn't hidden by them (you still can't walk into the cupboards).
+        foreach (Transform t in room.GetComponentsInChildren<Transform>(true))
+            if (t.name.EndsWith("_Collider") && t.GetComponent<BoxCollider>() != null) t.gameObject.layer = 2;
+
+        // 1. Upper-left kitchen cupboard, on the orange mat between the bowl and the glasses, facing out.
+        Transform crockery = FindIn(room, "CrockeryDoor");
+        MemoryCamera kitchen = DjiCamera(m, "MemoryCamera_Kitchen", new Vector3(0.25f, 1.524f, 1.38f));
+        kitchen.videoFile = "Videos/memory_kitchen_2026-05-10.mp4";
+        kitchen.caption = "10 May 2026, 23:41";
+        kitchen.insideOf = crockery != null ? crockery.GetComponent<OpenableDoor>() : null;
+
+        // 2. Shelf above the desk (top at Y 1.58), at the window end.
+        MemoryCamera desk = DjiCamera(m, "MemoryCamera_Desk", new Vector3(0.2f, 1.58f, 5.02f));
+        desk.videoFile = "Videos/memory_desk_2026-05-09.mp4";
+        desk.caption = "9 May 2026, 12:36";
+    }
+
+    // DJI Osmo Pocket 3, about 14 cm tall: black handle with the screen, joystick and orange record button,
+    // a short neck, and the gimbal arm holding the round lens. Stands on 'bottom', screen and lens facing +X.
+    static MemoryCamera DjiCamera(Transform parent, string name, Vector3 bottom)
+    {
+        Material body   = Mat("DJI_Body",   new Color(0.07f, 0.07f, 0.075f), 0.35f);
+        Material screen = Mat("DJI_Screen", new Color(0.18f, 0.26f, 0.38f), 0.9f, 0f, mat => MakeGlow(mat, 0.6f));
+        Material lens   = Mat("DJI_Lens",   new Color(0.08f, 0.12f, 0.2f), 0.95f, 0.3f);
+        Material orange = Mat("DJI_Record", new Color(1f, 0.45f, 0.1f), 0.5f);
+
+        Transform c = Group(parent, name);
+        c.localPosition = bottom;
+        Box(c, "Handle",      0f,      0.05f,  0f,      0.033f, 0.1f,   0.042f, body, solid: false);
+        Box(c, "Screen",      0.0172f, 0.068f, 0f,      0.002f, 0.046f, 0.031f, screen, solid: false);
+        Cyl(c, "Joystick",    0.0175f, 0.026f, -0.008f, 0.012f, 0.006f, Grey, axis: 'x');
+        Cyl(c, "RecordButton",0.0175f, 0.026f, 0.009f,  0.009f, 0.005f, orange, axis: 'x');
+        Cyl(c, "Neck",        0f,      0.108f, 0f,      0.03f,  0.016f, body);
+        Box(c, "GimbalArm",   0f,      0.126f, -0.017f, 0.016f, 0.03f,  0.009f, body, solid: false);
+        Box(c, "Head",        0.003f,  0.143f, 0.002f,  0.026f, 0.026f, 0.032f, body, solid: false);
+        Cyl(c, "LensRing",    0.017f,  0.143f, 0.004f,  0.02f,  0.006f, body, axis: 'x');
+        Cyl(c, "LensGlass",   0.0205f, 0.143f, 0.004f,  0.013f, 0.002f, lens, axis: 'x');
+        foreach (Transform t in c.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = false;
+        return c.gameObject.AddComponent<MemoryCamera>();
     }
 
     // ======================================================================

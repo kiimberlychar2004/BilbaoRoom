@@ -45,6 +45,7 @@ public class Crosshair : MonoBehaviour
 
     void Update()
     {
+        ring.enabled = !MemoryPlayer.IsOpen;   // hidden while a video memory plays
         bool aiming = InteractPrompts.Focused != null;
         focus = Mathf.MoveTowards(focus, aiming ? 1f : 0f, Time.unscaledDeltaTime * 8f);
         float f = focus * focus * (3f - 2f * focus);

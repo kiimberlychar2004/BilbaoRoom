@@ -31,6 +31,9 @@ public class OpenableDoor : MonoBehaviour
     Quaternion closedRotation;
     Vector3 closedPosition;
     bool Slides => slideBy != Vector3.zero;
+
+    // Open far enough to reach inside (used by MemoryCamera for things in cupboards).
+    public bool IsOpen => open && t > 0.6f;
     Interactable interactable;
 
     void Awake()

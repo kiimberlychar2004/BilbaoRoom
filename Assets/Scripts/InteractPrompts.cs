@@ -79,6 +79,7 @@ public class InteractPrompts : MonoBehaviour
 
     void OnTap(Vector2 screenPos)
     {
+        if (MemoryPlayer.IsOpen || MemoryPlayer.ClosedOnFrame == Time.frameCount) return;
         if (focused != null) Use(focused);
     }
 
@@ -87,6 +88,10 @@ public class InteractPrompts : MonoBehaviour
         Camera cam = Camera.main;
         if (cam == null) return;
         float dt = Time.unscaledDeltaTime;
+
+        // Hidden (and E does nothing here) while a video memory is playing, or on the frame it closed.
+        canvas.enabled = !MemoryPlayer.IsOpen;
+        if (MemoryPlayer.IsOpen || MemoryPlayer.ClosedOnFrame == Time.frameCount) { focused = null; return; }
 
         // Which one is in focus? The usable one nearest the middle of the view. Up close the allowed
         // angle widens (a low cupboard handle can be below the screen when you stand at it), and
@@ -110,6 +115,14 @@ public class InteractPrompts : MonoBehaviour
 #if ENABLE_INPUT_SYSTEM
         if (focused != null && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame) Use(focused);
 #endif
+
+        // Markers whose object was switched off or picked up (no longer in the list): hide them.
+        foreach (var pair in markers)
+            if (!Interactable.All.Contains(pair.Key) && pair.Value.root.gameObject.activeSelf)
+            {
+                pair.Value.shown = 0f; pair.Value.focus = 0f;
+                pair.Value.root.gameObject.SetActive(false);
+            }
 
         // Update every marker.
         foreach (Interactable it in Interactable.All)
@@ -176,7 +189,9 @@ public class InteractPrompts : MonoBehaviour
     {
         Vector3 from = cam.transform.position, to = it.PromptPosition;
         Vector3 end = to - (to - from).normalized * 0.05f;
-        if (!Physics.Linecast(from, end, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore)) return true;
+        // (Layer "Ignore Raycast" is skipped: the cupboard bodies' invisible colliders are on it, so a
+        // camera inside an open cupboard still shows its prompt.)
+        if (!Physics.Linecast(from, end, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return true;
         return hit.transform == it.transform || hit.transform.IsChildOf(it.transform);
     }
 
