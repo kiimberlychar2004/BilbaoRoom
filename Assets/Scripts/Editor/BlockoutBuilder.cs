@@ -67,6 +67,8 @@ public static class BlockoutBuilder
         BuildLights(Group(r, "Lights"));
         BuildPhotoDetails(r);
         BuildLaptop(r);
+        BuildVlogDetails(r);
+        BuildOpenables(r);
         AimSunThroughWindow();
 
         Selection.activeGameObject = room;
@@ -702,6 +704,378 @@ public static class BlockoutBuilder
 
         ps.Play();
         return ps;
+    }
+
+    // ======================================================================
+    // Openable doors (vlog photos 5, 6, 12, 17-20). The wardrobe, the under-counter fridge, the two
+    // cupboards under the counter and the two wall cupboards become hollow, with hinged doors that
+    // swing open with E (OpenableDoor.cs + the E prompts), and the things I keep inside them.
+    //
+    // Bilbao > Make Doors Openable  swaps the solid blocks in the open room for these WITHOUT
+    // rebuilding, so hand edits are kept. Running it again replaces them (no duplicates).
+    // ======================================================================
+    [MenuItem("Bilbao/Make Doors Openable")]
+    public static void MakeDoorsOpenableInOpenRoom()
+    {
+        GameObject room = GameObject.Find("Room");
+        if (room == null)
+        {
+            EditorUtility.DisplayDialog("No room found", "Open the BilbaoRoom scene first.", "OK");
+            return;
+        }
+        materialCache.Clear();
+        Undo.SetCurrentGroupName("Make Doors Openable");
+        BuildOpenables(room.transform);
+        PhotoTextures.Apply();   // real-size wood grain on the new panels (also saves the scene)
+        Debug.Log("Wardrobe, fridge and cupboard doors now open with E.");
+    }
+
+    static void RemoveByName(Transform room, string name, bool meshOnly = false)
+    {
+        foreach (Transform t in room.GetComponentsInChildren<Transform>(true))
+            if (t != null && t.name == name && (!meshOnly || t.GetComponent<MeshFilter>() != null))
+                Undo.DestroyObjectImmediate(t.gameObject);
+    }
+
+    static void BuildOpenables(Transform room)
+    {
+        // The solid blocks and loose handles these replace, plus an earlier run.
+        RemoveByName(room, "Openables");
+        RemoveByName(room, "Wardrobe", meshOnly: true);   // the block, not the Wardrobe group
+        foreach (string name in new[] { "BaseCabinets", "Upper_Left", "Upper_Right", "DoorGap",
+                                        "Handle_Left", "Handle_Right", "BaseHandle_1", "BaseHandle_2", "BaseHandle_3",
+                                        "UpperHandle_L", "UpperHandle_R", "TeaTowel", "GreenCloth" })
+            RemoveByName(room, name);
+
+        Transform o = Group(room, "Openables");
+        Undo.RegisterCreatedObjectUndo(o.gameObject, "Make Doors Openable");
+
+        Material white   = Mat("CarcassWhite",  new Color(0.93f, 0.93f, 0.91f), 0.3f);
+        Material clear   = Mat("Plastic_Clear", new Color(0.65f, 0.82f, 0.95f, 0.4f), 0.85f, 0f, MakeTransparent);
+        Material veg     = Mat("Veg_Green",     new Color(0.25f, 0.55f, 0.2f), 0.3f);
+        Material green   = Mat("Cloth_Green",   new Color(0.42f, 0.74f, 0.33f), 0.05f);
+        Material olive   = Mat("Bag_Olive",     new Color(0.44f, 0.48f, 0.29f), 0.1f);
+        Material orange  = Mat("Mat_Orange",    new Color(0.95f, 0.55f, 0.2f), 0.1f);
+        Material yellow  = Mat("Sponge_Yellow", new Color(0.95f, 0.85f, 0.2f), 0.1f);
+        Material bread   = Mat("Bread",         new Color(0.82f, 0.6f, 0.33f), 0.15f);
+        Material choc    = Mat("Jar_Choc",      new Color(0.3f, 0.17f, 0.1f), 0.5f);
+        Material cereal  = Mat("Box_Cereal",    new Color(0.75f, 0.25f, 0.2f), 0.2f);
+        Material blue    = Mat("Plastic_Blue",  new Color(0.22f, 0.33f, 0.82f), 0.5f);
+        Material milk    = Mat("Carton_Milk",   new Color(0.3f, 0.55f, 0.85f), 0.2f);
+
+        // ---------------- Under the counter: plinth, then three 60 cm units ----------------
+        // Sink cupboard (Z 1.0-1.6) | fridge (1.6-2.2) | pot cupboard (2.2-2.8). Doors Y 0.1-0.875.
+        Box(o, "Base_Plinth", 0.28f, 0.05f, 1.9f, 0.56f, 0.1f, 1.8f, Black, solid: false);
+        const float bY0 = 0.1f, bY1 = 0.875f, bMid = (bY0 + bY1) / 2f;
+
+        Carcass(o, "SinkUnit", 0.6f, bY0, 0.88f, 1.0f, 1.6f, white, Oak);
+        Door(o, "SinkCupboardDoor", 0.6f, bY0, bY1, 1.0f, 1.6f, 0.8f, 0.15f, false, "cupboard");
+        Cyl(o, "SinkTrap",    0.2f,  0.6f,  1.4f,  0.05f, 0.5f, Grey);
+        Cyl(o, "Bin",         0.32f, 0.28f, 1.42f, 0.25f, 0.32f, Grey);
+        Cyl(o, "BinLid",      0.32f, 0.445f,1.42f, 0.26f, 0.015f, Black);
+        Cyl(o, "Cleaner_1",   0.18f, 0.22f, 1.1f,  0.07f, 0.2f, blue);
+        Cyl(o, "Cleaner_2",   0.3f,  0.21f, 1.1f,  0.06f, 0.18f, green);
+        Box(o, "Sponges",     0.45f, 0.135f,1.15f, 0.07f, 0.03f, 0.1f, yellow, solid: false);
+
+        Carcass(o, "FridgeUnit", 0.6f, bY0, 0.88f, 1.6f, 2.2f, white, white);
+        OpenableDoor fridge = Door(o, "FridgeDoor", 0.6f, bY0, bY1, 2.2f, 1.6f, 0.8f, 0.15f, false, "fridge");
+        // inside: freezer box at the top, glass shelf, salad drawer, tubs of greens (photos 19, 20)
+        Box(o, "Fridge_Freezer",     0.265f, 0.78f,  1.9f, 0.47f, 0.13f,  0.54f, WhiteGloss, solid: false);
+        Box(o, "Fridge_FreezerFlap", 0.5f,   0.78f,  1.9f, 0.005f, 0.12f, 0.5f,  Grey, solid: false);
+        Glass(Box(o, "Fridge_Shelf", 0.265f, 0.45f,  1.9f, 0.47f, 0.006f, 0.54f, GlassMat, solid: false));
+        Box(o, "Fridge_SaladDrawer", 0.265f, 0.2f,   1.9f, 0.47f, 0.15f,  0.52f, clear, solid: false);
+        Box(o, "Fridge_SaladGreens", 0.265f, 0.18f,  1.9f, 0.4f,  0.08f,  0.45f, veg, solid: false);
+        Box(o, "Fridge_Tub1",        0.28f,  0.52f,  1.76f,0.3f,  0.12f,  0.2f,  clear, solid: false);
+        Box(o, "Fridge_Tub1Greens",  0.28f,  0.5f,   1.76f,0.26f, 0.07f,  0.16f, veg, solid: false);
+        Box(o, "Fridge_Tub2",        0.28f,  0.52f,  2.04f,0.3f,  0.12f,  0.2f,  clear, solid: false);
+        Box(o, "Fridge_Tub2Food",    0.28f,  0.5f,   2.04f,0.26f, 0.07f,  0.16f, orange, solid: false);
+        Box(o, "Fridge_Milk",        0.12f,  0.6f,   1.9f, 0.07f, 0.2f,   0.07f, milk, solid: false);
+        // the light that comes on when the door opens
+        GameObject fl = new GameObject("Fridge_Light");
+        fl.transform.SetParent(o, false);
+        fl.transform.localPosition = new Vector3(0.35f, 0.68f, 1.9f);
+        Light light = fl.AddComponent<Light>();
+        light.type = LightType.Point; light.color = new Color(0.85f, 0.93f, 1f);
+        light.intensity = 1.2f; light.range = 0.9f; light.shadows = LightShadows.None;
+        fridge.interiorLight = light;
+        // door shelves on the inside of the fridge door, with bottles; they swing with the door
+        Transform fd = fridge.transform;
+        float fw = 0.6f;
+        Box(fd, "Fridge_DoorLiner", -0.025f, 0f, -fw / 2f, 0.01f, bY1 - bY0 - 0.04f, fw - 0.04f, WhiteGloss, solid: false);
+        for (int i = 0; i < 3; i++)
+            Box(fd, "Fridge_DoorBin_" + (i + 1), -0.06f, -0.25f + i * 0.22f, -fw / 2f, 0.06f, 0.05f, fw - 0.08f, clear, solid: false);
+        Cyl(fd, "Fridge_Bottle_1", -0.06f, -0.15f, -0.2f, 0.05f, 0.18f, green);
+        Cyl(fd, "Fridge_Bottle_2", -0.06f, -0.16f, -0.28f, 0.05f, 0.16f, orange);
+        Cyl(fd, "Fridge_Sauce",    -0.06f,  0.05f, -0.4f, 0.04f, 0.12f, RedPaint);
+        // the striped tea towel hangs off the fridge handle (moved here from the vlog details)
+        Box(fd, "Fridge_TeaTowel", 0.013f, 0.71f - bMid, -(fw - 0.12f), 0.008f, 0.2f, 0.13f, WhiteGloss, solid: false);
+
+        Carcass(o, "PotUnit", 0.6f, bY0, 0.88f, 2.2f, 2.8f, white, Oak);
+        OpenableDoor pots = Door(o, "PotCupboardDoor", 0.6f, bY0, bY1, 2.8f, 2.2f, 0.8f, 0.15f, false, "cupboard");
+        Box(o, "PotUnit_Shelf",  0.29f, 0.48f, 2.5f, 0.54f, 0.018f, 0.56f, white, solid: false);
+        Cyl(o, "BigPot",         0.3f,  0.2f,  2.4f, 0.24f, 0.16f, Steel);
+        Cyl(o, "BigPotLid",      0.3f,  0.285f,2.4f, 0.245f,0.01f, Steel);
+        Cyl(o, "FryingPan",      0.32f, 0.13f, 2.67f,0.24f, 0.03f, Black);
+        Cyl(o, "Plates",         0.3f,  0.52f, 2.38f,0.22f, 0.06f, WhiteGloss);
+        Cyl(o, "Bowls",          0.3f,  0.53f, 2.65f,0.15f, 0.08f, WhiteGloss);
+        Box(pots.transform, "PotDoor_GreenCloth", 0.013f, 0.72f - bMid, -(fw - 0.12f), 0.008f, 0.18f, 0.12f, green, solid: false);
+
+        // ---------------- Wall cupboards (front at X 0.35) ----------------
+        // Left of the microwave: crockery (photo 6). Right, above the hood: food (photo 5).
+        Carcass(o, "CrockeryUnit", 0.35f, 1.5f, 2.25f, 1.0f, 1.6f, white, Oak);
+        Door(o, "CrockeryDoor", 0.35f, 1.5f, 2.25f, 1.0f, 1.6f, 1.58f, 0.12f, false, "cupboard");
+        Box(o, "Crockery_Shelf1", 0.165f, 1.75f, 1.3f, 0.31f, 0.018f, 0.56f, white, solid: false);
+        Box(o, "Crockery_Shelf2", 0.165f, 2.0f,  1.3f, 0.31f, 0.018f, 0.56f, white, solid: false);
+        Box(o, "Crockery_OrangeMat", 0.17f, 1.522f, 1.3f, 0.26f, 0.004f, 0.5f, orange, solid: false);
+        Cyl(o, "Crockery_Bowl",   0.17f, 1.56f, 1.24f, 0.2f, 0.07f, WhiteGloss);
+        Cyl(o, "Crockery_Glass1", 0.17f, 1.575f,1.45f, 0.06f, 0.1f, GlassMat);
+        Cyl(o, "Crockery_Glass2", 0.17f, 1.575f,1.53f, 0.06f, 0.1f, GlassMat);
+        Cyl(o, "Crockery_Colander", 0.17f, 1.8f, 1.2f, 0.22f, 0.08f, green);
+        Cyl(o, "Crockery_Pan",    0.17f, 1.766f,1.43f, 0.22f, 0.012f, Black);
+        Cyl(o, "Crockery_Plates", 0.17f, 2.04f, 1.3f,  0.22f, 0.05f, WhiteGloss);
+        Cyl(o, "Crockery_Mug",    0.17f, 2.06f, 1.5f,  0.08f, 0.09f, WhiteGloss);
+
+        Carcass(o, "FoodUnit", 0.35f, 1.56f, 2.25f, 2.2f, 2.8f, white, Oak);
+        Door(o, "FoodDoor", 0.35f, 1.56f, 2.25f, 2.8f, 2.2f, 1.65f, 0.12f, false, "cupboard");
+        Box(o, "Food_Shelf1", 0.165f, 1.82f, 2.5f, 0.31f, 0.018f, 0.56f, white, solid: false);
+        Box(o, "Food_Shelf2", 0.165f, 2.04f, 2.5f, 0.31f, 0.018f, 0.56f, white, solid: false);
+        Box(o, "Food_Cereal", 0.17f, 1.69f, 2.3f,  0.08f, 0.22f, 0.15f, cereal, solid: false);
+        Cyl(o, "Food_ChocJar",0.2f,  1.63f, 2.48f, 0.08f, 0.1f, choc);
+        Cyl(o, "Food_JarLid", 0.2f,  1.685f,2.48f, 0.08f, 0.012f, WhiteGloss);
+        Box(o, "Food_GreenBag", 0.17f, 1.64f, 2.68f, 0.15f, 0.12f, 0.12f, green, solid: false);
+        Box(o, "Food_Bread",  0.17f, 1.87f, 2.6f,  0.12f, 0.08f, 0.25f, bread, solid: false);
+        Cyl(o, "Food_Jar2",   0.17f, 1.88f, 2.33f, 0.07f, 0.1f, RedPaint);
+        Box(o, "Food_Snacks", 0.17f, 2.1f,  2.45f, 0.2f,  0.1f, 0.35f, orange, solid: false);
+
+        // ---------------- Wardrobe (X 0-0.6, Z 2.8-3.8): both doors open together ----------------
+        // Inside (photos 17, 18): hanging rail on the left, shelves with baskets and shoes on the right.
+        Carcass(o, "WardrobeUnit", 0.6f, 0f, 2.25f, 2.8f, 3.8f, white, Oak);
+        OpenableDoor wl = Door(o, "WardrobeDoor_Left",  0.6f, 0.02f, 2.24f, 2.8f, 3.3f, 1.15f, 0.3f, true, "wardrobe");
+        OpenableDoor wr = Door(o, "WardrobeDoor_Right", 0.6f, 0.02f, 2.24f, 3.8f, 3.3f, 1.15f, 0.3f, true, "wardrobe");
+        Transform anchor = new GameObject("Wardrobe_PromptAnchor").transform;
+        anchor.SetParent(o, false);
+        anchor.localPosition = new Vector3(0.6f, 1.15f, 3.3f);
+        wl.promptAnchor = anchor;
+        wl.alsoMove = new[] { wr };
+        wr.promptAnchor = null;
+
+        Box(o, "Wardrobe_TopShelf", 0.29f, 1.92f, 3.3f,  0.54f, 0.018f, 0.96f, white, solid: false);
+        Box(o, "Wardrobe_Divider",  0.29f, 0.97f, 3.43f, 0.54f, 1.9f,   0.018f, white, solid: false);
+        Box(o, "Wardrobe_Rail",     0.3f,  1.83f, 3.12f, 0.02f, 0.02f,  0.6f,  Steel, solid: false);
+        Color[] clothes = {
+            new Color(0.3f, 0.36f, 0.2f), new Color(0.75f, 0.12f, 0.12f), new Color(0.95f, 0.95f, 0.93f),
+            new Color(0.12f, 0.15f, 0.3f), new Color(0.55f, 0.56f, 0.58f), new Color(0.3f, 0.5f, 0.75f),
+            new Color(0.82f, 0.74f, 0.6f), new Color(0.08f, 0.08f, 0.09f), new Color(0.4f, 0.65f, 0.35f) };
+        float[] lengths = { 0.85f, 0.6f, 0.65f, 0.95f, 0.7f, 0.6f, 1.0f, 0.75f, 0.65f };
+        for (int i = 0; i < clothes.Length; i++)
+        {
+            float z = 2.86f + i * 0.062f;
+            Box(o, "Hanger_" + (i + 1),  0.3f, 1.8f, z, 0.38f, 0.012f, 0.01f, Black, solid: false);
+            Box(o, "Clothes_" + (i + 1), 0.3f, 1.79f - lengths[i] / 2f, z, 0.44f, lengths[i], 0.035f,
+                Mat("Clothes_" + (i + 1), clothes[i], 0.05f), solid: false);
+        }
+        Box(o, "Wardrobe_StorageBox", 0.3f, 0.13f, 3.1f, 0.4f, 0.22f, 0.4f, Cardboard, solid: false);
+        for (int i = 0; i < 4; i++)
+            Box(o, "Wardrobe_Shelf_" + (i + 1), 0.29f, 0.38f + i * 0.38f, 3.61f, 0.54f, 0.018f, 0.33f, white, solid: false);
+        // shoes on the floor and the first shelf, baskets, folded clothes
+        Box(o, "Sneakers_L", 0.25f, 0.05f, 3.55f, 0.26f, 0.08f, 0.09f, WhiteGloss, solid: false);
+        Box(o, "Sneakers_R", 0.25f, 0.05f, 3.66f, 0.26f, 0.08f, 0.09f, WhiteGloss, solid: false);
+        Box(o, "Sandals_L",  0.25f, 0.405f, 3.55f, 0.25f, 0.03f, 0.09f, Brown, solid: false);
+        Box(o, "Sandals_R",  0.25f, 0.405f, 3.66f, 0.25f, 0.03f, 0.09f, Brown, solid: false);
+        Box(o, "Basket_1",   0.3f,  0.85f, 3.61f, 0.4f, 0.17f, 0.3f, WhiteGloss, solid: false);
+        Box(o, "Folded_1",   0.3f,  1.2f,  3.61f, 0.3f, 0.1f,  0.28f, Mat("Clothes_4", clothes[3], 0.05f), solid: false);
+        Box(o, "Folded_2",   0.3f,  1.29f, 3.61f, 0.3f, 0.08f, 0.28f, Mat("Clothes_7", clothes[6], 0.05f), solid: false);
+        Box(o, "Basket_2",   0.3f,  1.62f, 3.61f, 0.4f, 0.17f, 0.3f, WhiteGloss, solid: false);
+        Box(o, "Wardrobe_Bag",  0.3f, 2.05f, 3.05f, 0.35f, 0.24f, 0.4f, olive, solid: false);
+        Box(o, "Wardrobe_Box2", 0.3f, 2.04f, 3.55f, 0.4f, 0.22f, 0.35f, Cardboard, solid: false);
+
+        // Everything riding on a door moves with it, so none of it can be static.
+        foreach (OpenableDoor door in o.GetComponentsInChildren<OpenableDoor>(true))
+            foreach (Transform t in door.GetComponentsInChildren<Transform>(true))
+                t.gameObject.isStatic = false;
+    }
+
+    // Hollow cupboard body open at the front (front face at X = front, back against the wall at X 0),
+    // with one invisible collider so you can't walk into it.
+    static void Carcass(Transform p, string name, float front, float y0, float y1, float z0, float z1,
+                        Material inside, Material sides)
+    {
+        const float t = 0.018f;
+        float d = front - 0.02f;            // the door fills the last 2 cm
+        float cy = (y0 + y1) / 2f, cz = (z0 + z1) / 2f, h = y1 - y0, w = z1 - z0;
+        Box(p, name + "_Back",   t / 2f, cy, cz, t, h, w, inside, solid: false);
+        Box(p, name + "_Top",    d / 2f, y1 - t / 2f, cz, d, t, w, inside, solid: false);
+        Box(p, name + "_Bottom", d / 2f, y0 + t / 2f, cz, d, t, w, inside, solid: false);
+        Box(p, name + "_SideA",  d / 2f, cy, z0 + t / 2f, d, h, t, sides, solid: false);
+        Box(p, name + "_SideB",  d / 2f, cy, z1 - t / 2f, d, h, t, sides, solid: false);
+        GameObject col = new GameObject(name + "_Collider");
+        col.transform.SetParent(p, false);
+        BoxCollider bc = col.AddComponent<BoxCollider>();
+        bc.center = new Vector3(d / 2f, cy, cz);
+        bc.size = new Vector3(d, h, w);
+        col.isStatic = true;
+    }
+
+    // A hinged oak door on a cupboard front. The returned object is the hinge pivot (it rotates);
+    // the panel and handle are its children. hingeZ = hinge edge, otherZ = the edge that swings out.
+    static OpenableDoor Door(Transform p, string name, float front, float y0, float y1,
+                             float hingeZ, float otherZ, float handleY, float handleLength,
+                             bool verticalHandle, string thing)
+    {
+        float w = Mathf.Abs(otherZ - hingeZ);
+        float dir = Mathf.Sign(otherZ - hingeZ);
+        float cy = (y0 + y1) / 2f;
+        Transform pivot = Group(p, name);
+        pivot.localPosition = new Vector3(front, cy, hingeZ);
+        Box(pivot, name + "_Panel", -0.01f, 0f, dir * w / 2f, 0.02f, y1 - y0 - 0.004f, w - 0.004f, Oak, solid: false);
+        GameObject handle = verticalHandle
+            ? Box(pivot, name + "_Handle", 0.01f,  handleY - cy, dir * (w - 0.05f), 0.015f, handleLength, 0.015f, Black, solid: false)
+            : Box(pivot, name + "_Handle", 0.006f, handleY - cy, dir * (w - 0.12f), 0.01f, 0.015f, handleLength, Black, solid: false);
+        OpenableDoor door = pivot.gameObject.AddComponent<OpenableDoor>();
+        door.thing = thing;
+        door.openAngle = 100f * dir;          // always swings out into the room
+        door.promptAnchor = handle.transform;
+        foreach (Transform t in pivot.GetComponentsInChildren<Transform>(true))
+            t.gameObject.isStatic = false;    // it moves, so no static batching / baked lighting
+        return door;
+    }
+
+    // ======================================================================
+    // Details from my room vlog (References/photo_1 ... photo_20, 30 Nov 2026):
+    // kitchen counter clutter, cloths on the cabinet handles, the mop, the fuse box by the door,
+    // bathroom towels/toiletries/shelves, the long oak shelf above the bed, my bag,
+    // and everything on my desk + the map and receipts pinned to the cork board.
+    //
+    // Bilbao > Add Details From Vlog  adds these to the room that's open now WITHOUT rebuilding,
+    // so anything added by hand is kept. Running it again replaces them (no duplicates).
+    // ======================================================================
+    [MenuItem("Bilbao/Add Details From Vlog")]
+    public static void AddVlogDetailsToOpenRoom()
+    {
+        GameObject room = GameObject.Find("Room");
+        if (room == null)
+        {
+            EditorUtility.DisplayDialog("No room found", "Open the BilbaoRoom scene first.", "OK");
+            return;
+        }
+        materialCache.Clear();
+        Undo.SetCurrentGroupName("Add Details From Vlog");
+        BuildVlogDetails(room.transform);
+        PhotoTextures.Apply();   // real-size wood grain on the new oak pieces (also saves the scene)
+        Debug.Log("Added the details from the vlog photos.");
+    }
+
+    static void BuildVlogDetails(Transform room)
+    {
+        // Replace an earlier run, the plain dish-rack block, and the small cubby (it's really a long shelf).
+        string[] old = { "VlogDetails", "DishRack", "Cubby_Back", "Cubby_Top", "Cubby_Bottom", "Cubby_Side1", "Cubby_Side2" };
+        foreach (string name in old)
+            foreach (Transform t in room.GetComponentsInChildren<Transform>(true))
+                if (t != null && t.name == name) { Undo.DestroyObjectImmediate(t.gameObject); break; }
+
+        Transform v = Group(room, "VlogDetails");
+        Undo.RegisterCreatedObjectUndo(v.gameObject, "Add Details From Vlog");
+
+        Material lilac   = Mat("Towel_Lilac",  new Color(0.82f, 0.79f, 0.93f), 0.05f);
+        Material yellow  = Mat("Towel_Edge",   new Color(0.93f, 0.88f, 0.25f), 0.05f);
+        Material green   = Mat("Cloth_Green",  new Color(0.42f, 0.74f, 0.33f), 0.05f);
+        Material olive   = Mat("Bag_Olive",    new Color(0.44f, 0.48f, 0.29f), 0.1f);
+        Material oil     = Mat("Bottle_Oil",   new Color(0.95f, 0.78f, 0.25f), 0.8f);
+        Material soy     = Mat("Bottle_Soy",   new Color(0.33f, 0.17f, 0.07f), 0.8f);
+        Material soap    = Mat("Bottle_Soap",  new Color(0.72f, 0.8f, 0.52f), 0.6f);
+        Material blue    = Mat("Plastic_Blue", new Color(0.22f, 0.33f, 0.82f), 0.5f);
+        Material mopBlue = Mat("Mop_Blue",     new Color(0.35f, 0.7f, 0.8f), 0.4f);
+        Material paper   = Mat("Paper_Map",    new Color(0.93f, 0.9f, 0.8f), 0.05f);
+        Material tissue  = Mat("Box_Tissue",   new Color(0.42f, 0.29f, 0.23f), 0.2f);
+        Material rugMat  = Mat("Rug_Brown",    new Color(0.38f, 0.27f, 0.2f), 0.05f);
+        Material loo     = Mat("ToiletPaper",  new Color(0.86f, 0.91f, 0.98f), 0.3f);
+
+        // ---------------- Kitchen (counter top at Y 0.92, front edge X 0.62) ----------------
+        Transform k = Group(v, "Kitchen");
+        // tap with its white water filter, and the soap
+        Cyl(k, "WaterFilter", 0.14f, 1.01f, 1.4f,  0.05f, 0.08f, WhiteGloss);
+        Cyl(k, "Soap",        0.1f,  0.98f, 1.53f, 0.06f, 0.12f, soap);
+        Cyl(k, "SoapPump",    0.1f,  1.06f, 1.53f, 0.015f, 0.04f, Black);
+        // the lilac towel with a yellow edge, draped over the front of the sink
+        Box(k, "SinkTowel_Top",   0.5f,   0.925f, 1.4f, 0.24f, 0.006f, 0.4f, lilac, solid: false);
+        Box(k, "SinkTowel_Front", 0.625f, 0.85f,  1.4f, 0.006f, 0.15f, 0.4f, lilac, solid: false);
+        Box(k, "SinkTowel_Edge",  0.627f, 0.772f, 1.4f, 0.006f, 0.012f, 0.4f, yellow, solid: false);
+        // socket on the backsplash above the dish rack
+        Box(k, "Socket_Kitchen",  0.022f, 1.15f, 1.75f, 0.01f, 0.08f, 0.08f, WhiteGloss, solid: false);
+        // wire dish rack on the blue mat, with a black pan and white plates standing in it
+        Box(k, "Rack_Base",  0.38f, 0.935f, 1.78f, 0.3f, 0.01f, 0.25f, WhiteGloss, solid: false);
+        Box(k, "Rack_Back",  0.25f, 1.0f,   1.78f, 0.01f, 0.13f, 0.25f, WhiteGloss, solid: false);
+        Box(k, "Rack_Front", 0.52f, 0.97f,  1.78f, 0.01f, 0.07f, 0.25f, WhiteGloss, solid: false);
+        Cyl(k, "Rack_Pan",    0.33f, 1.07f, 1.69f, 0.26f, 0.012f, Black).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        Cyl(k, "Rack_Plate1", 0.36f, 1.05f, 1.77f, 0.22f, 0.01f, WhiteGloss).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        Cyl(k, "Rack_Plate2", 0.38f, 1.04f, 1.84f, 0.2f,  0.01f, WhiteGloss).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        // bottles by the paper towels, the wire trivet and a white mug by the hob
+        Cyl(k, "OilBottle",    0.08f, 1.04f,  2.22f, 0.07f, 0.24f, oil);
+        Cyl(k, "OilCap",       0.08f, 1.17f,  2.22f, 0.035f, 0.025f, RedPaint);
+        Cyl(k, "SoyBottle",    0.13f, 1.03f,  2.29f, 0.06f, 0.22f, soy);
+        Cyl(k, "SoyCap",       0.13f, 1.155f, 2.29f, 0.03f, 0.03f, green);
+        Cyl(k, "Trivet",       0.36f, 0.925f, 2.22f, 0.2f,  0.005f, Steel);
+        Cyl(k, "Mug",          0.5f,  0.97f,  2.12f, 0.085f, 0.1f, WhiteGloss);
+        Box(k, "MugHandle",    0.55f, 0.97f,  2.12f, 0.025f, 0.06f, 0.01f, WhiteGloss, solid: false);
+        // (the tea towel and green cloth on the cupboard handles are added with the doors: BuildOpenables)
+        // the mop leaning in the corner by the door
+        GameObject stick = Cyl(k, "Mop_Stick", 0.12f, 0.7f, 0.85f, 0.025f, 1.35f, mopBlue);
+        stick.transform.localRotation = Quaternion.Euler(0f, 0f, 8f);
+        Box(k, "Mop_Head", 0.2f, 0.03f, 0.85f, 0.14f, 0.05f, 0.3f, Grey, solid: false);
+
+        // ---------------- Entry ----------------
+        Box(v, "FuseBox", 1.49f, 2.0f, 0.25f, 0.03f, 0.3f, 0.3f, WhiteGloss, solid: false);
+
+        // ---------------- Bathroom (inside X 1.6-2.7) ----------------
+        Transform b = Group(v, "Bathroom");
+        Box(b, "TowelHook",   2.68f, 1.62f, 1.45f, 0.03f, 0.02f, 0.02f, Steel, solid: false);
+        Box(b, "PinkTowel",   2.675f, 1.25f, 1.45f, 0.03f, 0.7f, 0.28f, Pink, solid: false);
+        Cyl(b, "Sink_PinkBottle",   2.62f, 0.93f, 0.85f, 0.04f, 0.11f, Pink);
+        Cyl(b, "Sink_ToothbrushCup",2.62f, 0.92f, 0.93f, 0.06f, 0.09f, WhiteGloss);
+        Cyl(b, "Sink_Toothbrush",   2.62f, 0.99f, 0.93f, 0.012f, 0.14f, green);
+        Cyl(b, "Sink_YellowBottle", 2.62f, 0.94f, 1.12f, 0.045f, 0.12f, oil);
+        Cyl(b, "Sink_BlackBottle",  2.62f, 0.95f, 1.19f, 0.035f, 0.15f, Black);
+        Box(b, "UpperShelf",  2.2f, 2.0f,  0.13f, 0.5f,  0.02f, 0.25f, WhiteGloss, solid: false);
+        Box(b, "ToiletRolls", 2.2f, 2.1f,  0.13f, 0.35f, 0.18f, 0.2f,  loo, solid: false);
+        Cyl(b, "ToiletBrush", 2.55f, 0.2f, 0.62f, 0.09f, 0.38f, blue);
+        Cyl(b, "Shower_Bottle1", 2.6f,  0.14f, 2.93f, 0.06f, 0.16f, WhiteGloss);
+        Cyl(b, "Shower_Bottle2", 2.6f,  0.14f, 2.85f, 0.06f, 0.16f, soap);
+        Cyl(b, "Shower_Bottle3", 2.52f, 0.13f, 2.93f, 0.05f, 0.14f, soy);
+        Cyl(b, "CeilingVent", 2.15f, 2.245f, 0.5f, 0.16f, 0.01f, Grey);
+        Box(b, "BathMat",     2.2f, 0.004f, 1.0f, 0.4f, 0.008f, 0.6f, rugMat, solid: false);
+
+        // ---------------- Bed: the long open oak shelf on the wall above it, and my bag ----------------
+        Transform s = Group(v, "BedShelf");
+        const float sz = 3.85f, sw = 1.0f;
+        Box(s, "Shelf_Back",   2.69f,  1.75f, sz, 0.02f, 0.3f, sw, Oak, solid: false);
+        Box(s, "Shelf_Top",    2.575f, 1.89f, sz, 0.25f, 0.02f, sw, Oak, solid: false);
+        Box(s, "Shelf_Bottom", 2.575f, 1.61f, sz, 0.25f, 0.02f, sw, Oak, solid: false);
+        Box(s, "Shelf_Left",   2.575f, 1.75f, sz - sw / 2f + 0.01f, 0.25f, 0.3f, 0.02f, Oak, solid: false);
+        Box(s, "Shelf_Right",  2.575f, 1.75f, sz + sw / 2f - 0.01f, 0.25f, 0.3f, 0.02f, Oak, solid: false);
+        Box(v, "GreenBag", 2.4f, 0.66f, 4.95f, 0.3f, 0.22f, 0.4f, olive, solid: false);
+
+        // ---------------- Desk (top at Y 0.75) ----------------
+        Transform d = Group(v, "Desk");
+        Box(d, "TissueBox",   0.12f, 0.8f,  3.98f, 0.12f, 0.1f, 0.22f, tissue, solid: false);
+        Box(d, "Tissue",      0.12f, 0.87f, 3.98f, 0.06f, 0.04f, 0.08f, WhiteGloss, solid: false);
+        GameObject frame = Box(d, "LEDMirror", 0.16f, 0.86f, 4.22f, 0.015f, 0.22f, 0.16f, WhiteGloss, solid: false);
+        frame.transform.localRotation = Quaternion.Euler(0f, 0f, 10f);
+        GameObject face = Box(d, "LEDMirror_Glass", 0.168f, 0.86f, 4.22f, 0.006f, 0.19f, 0.13f, MirrorMat, solid: false);
+        face.transform.localRotation = Quaternion.Euler(0f, 0f, 10f);
+        Box(d, "Tablet_Case", 0.4f,  0.753f, 4.25f, 0.19f, 0.006f, 0.26f, Grey, solid: false);
+        Box(d, "Tablet",      0.4f,  0.757f, 4.25f, 0.18f, 0.004f, 0.25f, Black, solid: false);
+        Box(d, "Phone",       0.44f, 0.755f, 4.88f, 0.15f, 0.008f, 0.075f, Black, solid: false);
+        Box(d, "Controller",      0.33f, 0.77f, 5.0f,  0.08f, 0.035f, 0.14f, Black, solid: false);
+        Box(d, "Controller_GripL",0.36f, 0.765f, 4.94f, 0.07f, 0.03f, 0.04f, Black, solid: false);
+        Box(d, "Controller_GripR",0.36f, 0.765f, 5.06f, 0.07f, 0.03f, 0.04f, Black, solid: false);
+        Cyl(d, "PenCup",      0.08f, 0.805f, 4.83f, 0.08f, 0.11f, Grey);
+        Cyl(d, "Brush1",      0.07f, 0.9f,   4.82f, 0.008f, 0.2f, Pink);
+        Cyl(d, "Brush2",      0.09f, 0.89f,  4.84f, 0.008f, 0.18f, Black);
+        Cyl(d, "Brush3",      0.08f, 0.91f,  4.85f, 0.008f, 0.22f, oil);
+        // the map and receipts pinned to the cork board (board face at X 0.02)
+        Box(d, "PinnedMap",      0.022f, 1.42f, 3.98f, 0.003f, 0.3f,  0.24f,  paper, solid: false);
+        Box(d, "PinnedReceipt1", 0.022f, 1.28f, 4.15f, 0.003f, 0.45f, 0.06f,  WhiteGloss, solid: false);
+        Box(d, "PinnedReceipt2", 0.022f, 1.32f, 4.22f, 0.003f, 0.38f, 0.055f, WhiteGloss, solid: false);
     }
 
     static Material WallWhite    => Mat("WallWhite",    new Color(0.92f, 0.92f, 0.90f), 0.1f);
