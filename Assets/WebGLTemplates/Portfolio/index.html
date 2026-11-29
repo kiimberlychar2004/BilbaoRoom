@@ -8,12 +8,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>{{{ PRODUCT_NAME }}}</title>
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2520; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2520;
+                 overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+                 -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
     body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #fdf7ef; }
-    #unity-canvas { display: block; width: 100%; height: 100%; background: #2b2520; outline: none; }
+    #unity-canvas { display: block; width: 100%; height: 100%; background: #2b2520; outline: none;
+                   touch-action: none; } /* the game gets every touch: no page scrolling or pinch-zoom */
 
     /* Loading screen */
     #loading { position: fixed; inset: 0; display: flex; flex-direction: column;
@@ -27,9 +30,9 @@
             padding: 10px 18px; border-radius: 99px; background: rgba(20, 16, 13, .72);
             font-size: 14px; white-space: nowrap; pointer-events: none; display: none; }
 
-    /* Phones: no keyboard + mouse, so explain instead of loading 30 MB */
-    #mobile { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
-              text-align: center; padding: 24px; background: #2b2520; line-height: 1.5; }
+    /* Phones: the hint can wrap onto two lines */
+    body.touch #hint { white-space: normal; text-align: center; width: max-content; max-width: 88vw;
+                       bottom: calc(18px + env(safe-area-inset-bottom)); transition: opacity .6s; }
   </style>
 </head>
 <body>
@@ -40,7 +43,6 @@
     <div id="bar"><div id="fill"></div></div>
   </div>
   <div id="hint">Click to walk in · WASD to move · mouse to look · Esc to let go</div>
-  <div id="mobile">Bilbao Room is a walk-around 3D space.<br>Open it on a computer with a keyboard and mouse.</div>
 
   <script>
     // Fix for sudden sideways camera snaps in Chrome/Edge:
@@ -62,52 +64,70 @@
       };
     })();
 
-    var isPhone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    // Phones and tablets get touch controls (Assets/Scripts/MobileControls.cs), so everyone loads the room.
+    var isTouch = ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
+    var isPhone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (isTouch && !matchMedia("(pointer: fine)").matches);
     var canvas  = document.getElementById("unity-canvas");
+    var hint    = document.getElementById("hint");
 
     if (isPhone) {
-      document.getElementById("loading").style.display = "none";
-      document.getElementById("mobile").style.display = "flex";
-    } else {
-      var loader = document.createElement("script");
-      loader.src = "Build/{{{ LOADER_FILENAME }}}";
-      loader.onload = function () {
-        createUnityInstance(canvas, {
-          dataUrl: "Build/{{{ DATA_FILENAME }}}",
-          frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+      document.body.classList.add("touch");
+      hint.textContent = "Left thumb: walk \u00b7 Right thumb: look around \u00b7 Turn your phone sideways for a wider view";
+    }
+
+    var loader = document.createElement("script");
+    loader.src = "Build/{{{ LOADER_FILENAME }}}";
+    loader.onload = function () {
+      createUnityInstance(canvas, {
+        dataUrl: "Build/{{{ DATA_FILENAME }}}",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
 #if USE_WASM
-          codeUrl: "Build/{{{ CODE_FILENAME }}}",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}",
 #endif
 #if MEMORY_FILENAME
-          memoryUrl: "Build/{{{ MEMORY_FILENAME }}}",
+        memoryUrl: "Build/{{{ MEMORY_FILENAME }}}",
 #endif
 #if SYMBOLS_FILENAME
-          symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+        symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
 #endif
-          streamingAssetsUrl: "StreamingAssets",
-          companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
-          productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
-          productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
-          // Render 1 game pixel per screen pixel, even on high-DPI laptop screens
-          // (Windows scaling 150% would otherwise mean 2.25x more pixels to draw every frame).
-          devicePixelRatio: 1,
-        }, function (progress) {
-          document.getElementById("fill").style.width = (100 * progress) + "%";
-        }).then(function () {
-          document.getElementById("loading").style.display = "none";
-          document.getElementById("hint").style.display = "block";
-        }).catch(function (message) {
-          document.querySelector("#loading .title").textContent = "Couldn't load the room: " + message;
-        });
-      };
-      document.body.appendChild(loader);
-
-      // Hide the hint after the first click (that click also captures the mouse for looking around).
-      canvas.addEventListener("click", function () {
-        document.getElementById("hint").style.display = "none";
-        canvas.focus();
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        // Render 1 game pixel per screen pixel, even on high-DPI screens
+        // (Windows scaling 150% would otherwise mean 2.25x more pixels; a phone at 3x would mean 9x).
+        devicePixelRatio: 1,
+      }, function (progress) {
+        document.getElementById("fill").style.width = (100 * progress) + "%";
+      }).then(function () {
+        document.getElementById("loading").style.display = "none";
+        hint.style.display = "block";
+        // On phones, fade the hint out by itself after a while.
+        if (isPhone) setTimeout(hideHint, 8000);
+      }).catch(function (message) {
+        document.querySelector("#loading .title").textContent = "Couldn't load the room: " + message;
       });
+    };
+    document.body.appendChild(loader);
+
+    function hideHint() {
+      if (isPhone) {
+        hint.style.opacity = "0";
+        setTimeout(function () { hint.style.display = "none"; }, 600);
+      } else {
+        hint.style.display = "none";
+      }
     }
+
+    // Hide the hint after the first click (that click also captures the mouse for looking around).
+    canvas.addEventListener("click", function () {
+      if (!isPhone) hideHint();
+      canvas.focus();
+    });
+    // On phones, keep the hint up for the first few seconds of play, then let it go after a touch.
+    canvas.addEventListener("touchend", function () {
+      if (isPhone) setTimeout(hideHint, 3000);
+    }, { passive: true });
   </script>
 </body>
 </html>

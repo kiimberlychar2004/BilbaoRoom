@@ -50,6 +50,8 @@ In the Unity editor: **Bilbao → Set Up Room Scene** builds everything; **Bilba
 
 **Controls:** WASD to move · mouse to look · Shift to walk faster · **E** to interact (in progress) · Esc to free the cursor
 
+**On a phone or tablet:** left thumb to walk (a joystick appears under your thumb) · right thumb to look around · tap to interact (in progress). Works in the mobile browser; landscape recommended.
+
 ## Tech
 
 Unity 2022.3 LTS · URP · C# · Input System · Cinemachine · ProBuilder · Git LFS

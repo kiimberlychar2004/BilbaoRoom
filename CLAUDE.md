@@ -87,3 +87,10 @@ Bed runs Z 3.1–5.15 (head against the bathroom wall). Bathroom inside: toilet 
 5. Textures, props, lighting, ambience; then the remaining memories; then WebGL build + hosting + backups.
 
 I'm new to Unity scripting and don't use Blender — explain steps plainly and keep scripts small and well-commented.
+
+## Mobile
+- The web build runs on phones too (portfolio visitors). Touch controls: `Assets/Scripts/MobileControls.cs` (auto-starts, wakes on first touch; left thumb = floating joystick, right thumb = look). It feeds `StarterAssetsInputs`, so the controller is unchanged.
+- Memory objects must work both ways: **E** on keyboard, and a **tap** on phones via `MobileControls.Tapped` (screen position; raycast from it). Use `MobileControls.IsTouchActive` to show "Tap" instead of "Press E".
+- Web template `Assets/WebGLTemplates/Portfolio/index.html` loads on phones, blocks page scroll/zoom, shows touch hints.
+- Keep it light for phones: textures ≤1024 px (window view ≤2048), baked lighting, compressed audio.
+- Never add Claude as a co-author or contributor in commits, README or credits.
