@@ -14,6 +14,7 @@
 // so the FirstPersonController script itself is unchanged.
 
 using System;
+using Cinemachine;
 using StarterAssets;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -29,6 +30,8 @@ public class MobileControls : MonoBehaviour
     const float JoystickRadiusFraction = 0.11f;   // joystick size, as a fraction of the screen's shorter side
     const float TapMaxSeconds = 0.25f;            // a touch shorter than this...
     const float TapMaxMoveFraction = 0.02f;       // ...that moved less than this (fraction of screen) is a tap
+    const float PhoneHorizontalFov = 95f;         // how wide you see side to side on a phone, in degrees
+    const float PhoneMinFov = 45f, PhoneMaxFov = 70f; // limits for the camera's (vertical) field of view
 
     /// <summary>True once the player has touched the screen (use it to show "tap" instead of "press E").</summary>
     public static bool IsTouchActive { get; private set; }
@@ -39,6 +42,7 @@ public class MobileControls : MonoBehaviour
     StarterAssetsInputs input;
     FirstPersonController controller;
     PlayerInput playerInput;
+    CinemachineVirtualCamera playerCamera;
 
     int moveFinger = -1, lookFinger = -1;    // which finger is doing what (-1 = none)
     Vector2 moveOrigin;                      // where the walking thumb first touched
@@ -62,7 +66,8 @@ public class MobileControls : MonoBehaviour
     {
         if (!IsTouchActive)
         {
-            if (Touch.activeTouches.Count == 0) return;
+            // Phones/tablets switch on straight away (so the resting joystick shows); anything else waits for a touch.
+            if (Touch.activeTouches.Count == 0 && !Application.isMobilePlatform) return;
             if (!Activate()) return;
         }
 
@@ -114,6 +119,19 @@ public class MobileControls : MonoBehaviour
         input.MoveInput(move);
         input.LookInput(PixelsToLook(lookPixels));
         UpdateJoystickGraphic(move, joystickRadius);
+        UpdatePhoneFov();
+    }
+
+    // Phones are much wider than laptops when held sideways, so the laptop's 70 degrees looks fish-eyed.
+    // Pick the camera angle that shows PhoneHorizontalFov degrees side to side for the current screen shape
+    // (so it adjusts when the phone is rotated). Unity's field of view is the up-and-down angle.
+    void UpdatePhoneFov()
+    {
+        if (playerCamera == null) return;
+        float aspect = (float)Screen.width / Mathf.Max(Screen.height, 1);
+        float halfWidth = Mathf.Tan(PhoneHorizontalFov * 0.5f * Mathf.Deg2Rad);
+        float vertical = 2f * Mathf.Atan(halfWidth / aspect) * Mathf.Rad2Deg;
+        playerCamera.m_Lens.FieldOfView = Mathf.Clamp(vertical, PhoneMinFov, PhoneMaxFov);
     }
 
     // Turns a finger drag (in pixels) into the "look" value the FirstPersonController expects.
@@ -140,6 +158,7 @@ public class MobileControls : MonoBehaviour
         if (input == null) return false;
         controller = input.GetComponent<FirstPersonController>();
         playerInput = input.GetComponent<PlayerInput>();
+        playerCamera = FindObjectOfType<CinemachineVirtualCamera>();
 
         input.cursorInputForLook = false; // only this script drives looking now (no double input from the touch-as-mouse)
         input.cursorLocked = false;       // phones can't lock the cursor; don't try
@@ -170,14 +189,19 @@ public class MobileControls : MonoBehaviour
     void UpdateJoystickGraphic(Vector2 move, float radius)
     {
         if (joystickBase == null) return;
-        bool show = moveFinger != -1;
-        joystickBase.gameObject.SetActive(show);
-        if (!show) return;
+        bool moving = moveFinger != -1;
 
+        // While walking: the joystick sits under your thumb. Otherwise: a faint one waits in the
+        // bottom-left corner so people can see where to put their thumb.
+        Rect safe = Screen.safeArea;
+        Vector2 restingSpot = new Vector2(safe.xMin + radius * 1.6f, safe.yMin + radius * 1.6f);
+        joystickBase.gameObject.SetActive(true);
         joystickBase.sizeDelta = Vector2.one * radius * 2f;
         joystickKnob.sizeDelta = Vector2.one * radius * 0.9f;
-        joystickBase.position = moveOrigin; // screen-space overlay: position is in pixels
-        joystickKnob.anchoredPosition = move * radius;
+        joystickBase.position = moving ? moveOrigin : restingSpot; // screen-space overlay: position is in pixels
+        joystickKnob.anchoredPosition = moving ? move * radius : Vector2.zero;
+        joystickBase.GetComponent<Image>().color = new Color(1f, 1f, 1f, moving ? 0.18f : 0.09f);
+        joystickKnob.GetComponent<Image>().color = new Color(1f, 0.95f, 0.88f, moving ? 0.55f : 0.25f);
     }
 
     static RectTransform MakeImage(string name, Transform parent, Sprite sprite, Color color)
