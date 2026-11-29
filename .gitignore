@@ -112,3 +112,7 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Big source videos/audio kept only on this computer (e.g. the song video the laptop music came from)
+References/*.mp4
+References/*.mov
