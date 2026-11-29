@@ -19,6 +19,10 @@ public class MemoryPlayer : MonoBehaviour
     public static bool IsOpen => instance != null && instance.open;
     public static int ClosedOnFrame { get; private set; } = -1;   // so the closing E press doesn't also open a door
 
+    // The intro card or a video is covering the room: no prompts, no crosshair, no walking.
+    public static bool AnyOverlayOpen => IsOpen || IntroScreen.IsOpen;
+    public static bool OverlayJustClosed => ClosedOnFrame == Time.frameCount || IntroScreen.ClosedOnFrame == Time.frameCount;
+
     static MemoryPlayer instance;
 
     VideoPlayer video;
@@ -90,9 +94,16 @@ public class MemoryPlayer : MonoBehaviour
         video.errorReceived += (_, message) => { Debug.LogWarning("Memory video: " + message); caption.text = "(couldn't load this video)"; };
 
         MobileControls.Tapped += OnTap;
+        SoundVolume.Changed += MatchVolume;
     }
 
-    void OnDestroy() { MobileControls.Tapped -= OnTap; }
+    void OnDestroy() { MobileControls.Tapped -= OnTap; SoundVolume.Changed -= MatchVolume; }
+
+    // Video sound goes straight to the speakers, so it follows the volume setting separately.
+    void MatchVolume()
+    {
+        for (ushort i = 0; i < video.audioTrackCount; i++) video.SetDirectAudioVolume(i, SoundVolume.Effective);
+    }
 
     void Open(string file, string heading, string date)
     {
@@ -121,6 +132,7 @@ public class MemoryPlayer : MonoBehaviour
         screen.texture = target;
         screen.color = Color.white;
         fitter.aspectRatio = (float)w / h;
+        MatchVolume();
         if (open) vp.Play();
     }
 

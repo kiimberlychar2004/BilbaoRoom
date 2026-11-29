@@ -21,6 +21,8 @@ public class Interactable : MonoBehaviour
     public float showRange = 4f;
     [Tooltip("It becomes the E key within this distance, when you're looking at it.")]
     public float useRange = 1.8f;
+    [Tooltip("Gold, pulsing prompt that shows from further away: for the things worth finding (the memory cameras).")]
+    public bool highlight = false;
 
     public UnityEvent onInteract = new UnityEvent();
 

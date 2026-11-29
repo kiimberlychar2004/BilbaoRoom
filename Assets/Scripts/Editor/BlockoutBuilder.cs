@@ -984,7 +984,9 @@ public static class BlockoutBuilder
 
     // ======================================================================
     // Memory cameras: my DJI Osmo Pocket 3 (References/dji camera.png), the camera I vlogged Spain with.
-    // Each one is a collectible that plays a video memory (MemoryCamera.cs + MemoryPlayer.cs):
+    // Each one is a collectible that plays a video memory (MemoryCamera.cs + MemoryPlayer.cs). They stay
+    // put after being found (so you can rewatch), with a gold prompt + twinkle until then (IntroScreen.cs
+    // explains the goal when the room loads, MemoriesHud.cs counts them):
     //   1. inside the upper-left kitchen cupboard (open the door first)  -> 10 May 2026, 23:41
     //   2. on the shelf above the desk, at the window end                -> 9 May 2026, 12:36
     // The videos are in Assets/StreamingAssets/Videos (converted from the DJI exports in Assets/Videos).
@@ -1021,12 +1023,14 @@ public static class BlockoutBuilder
         // 1. Upper-left kitchen cupboard, on the orange mat between the bowl and the glasses, facing out.
         Transform crockery = FindIn(room, "CrockeryDoor");
         MemoryCamera kitchen = DjiCamera(m, "MemoryCamera_Kitchen", new Vector3(0.25f, 1.524f, 1.38f));
+        kitchen.number = 1;
         kitchen.videoFile = "Videos/memory_kitchen_2026-05-10.mp4";
         kitchen.caption = "10 May 2026, 23:41";
         kitchen.insideOf = crockery != null ? crockery.GetComponent<OpenableDoor>() : null;
 
         // 2. Shelf above the desk (top at Y 1.58), at the window end.
         MemoryCamera desk = DjiCamera(m, "MemoryCamera_Desk", new Vector3(0.2f, 1.58f, 5.02f));
+        desk.number = 2;
         desk.videoFile = "Videos/memory_desk_2026-05-09.mp4";
         desk.caption = "9 May 2026, 12:36";
     }
@@ -1051,8 +1055,86 @@ public static class BlockoutBuilder
         Box(c, "Head",        0.003f,  0.143f, 0.002f,  0.026f, 0.026f, 0.032f, body, solid: false);
         Cyl(c, "LensRing",    0.017f,  0.143f, 0.004f,  0.02f,  0.006f, body, axis: 'x');
         Cyl(c, "LensGlass",   0.0205f, 0.143f, 0.004f,  0.013f, 0.002f, lens, axis: 'x');
+        ParticleSystem glint = Glint(c, new Vector3(0.01f, 0.08f, 0f));
         foreach (Transform t in c.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = false;
-        return c.gameObject.AddComponent<MemoryCamera>();
+        MemoryCamera memory = c.gameObject.AddComponent<MemoryCamera>();
+        memory.glint = glint;
+        return memory;
+    }
+
+    // A slow gold twinkle around a memory camera, so it stands out from across the room.
+    static ParticleSystem Glint(Transform parent, Vector3 localCentre)
+    {
+        const string texPath = "Assets/Textures/Room/Sparkle.png";
+        if (AssetImporter.GetAtPath(texPath) is TextureImporter importer && !importer.alphaIsTransparency)
+        {
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = true;
+            importer.SaveAndReimport();
+        }
+        string matPath = MaterialFolder + "/Sparkle.mat";
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        if (mat == null)
+        {
+            mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+            mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texPath));
+            mat.SetColor("_BaseColor", Color.white);
+            // Additive: it only ever brightens, like a glint of light.
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 2f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.One);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+            AssetDatabase.CreateAsset(mat, matPath);
+        }
+
+        GameObject go = new GameObject("Glint");
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localCentre;
+        ParticleSystem ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = true;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.4f);
+        main.startSpeed = 0f;
+        main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.06f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, 0.8f);
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.45f), new Color(1f, 0.95f, 0.8f));
+        main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        main.maxParticles = 10;
+
+        var emission = ps.emission;
+        emission.rateOverTime = 3.5f;
+
+        var shape = ps.shape;                       // around the camera, mostly on the side facing the room
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(0.06f, 0.16f, 0.07f);
+
+        var size = ps.sizeOverLifetime;             // grows then shrinks: a twinkle
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0f), new Keyframe(0.35f, 1f), new Keyframe(1f, 0f)));
+
+        var fade = ps.colorOverLifetime;
+        fade.enabled = true;
+        var gradient = new Gradient();
+        gradient.SetKeys(
+            new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(0f, 1f) });
+        fade.color = new ParticleSystem.MinMaxGradient(gradient);
+
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        r.sharedMaterial = mat;
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        r.receiveShadows = false;
+
+        ps.Play();
+        return ps;
     }
 
     // ======================================================================

@@ -26,6 +26,11 @@ public class OpenableDoor : MonoBehaviour
     [Tooltip("Optional light that switches on while it's open (the fridge light).")]
     public Light interiorLight;
 
+    public const float NormalShowRange = 2.4f;   // ordinary doors stay quiet until you're close
+
+    // The door's E prompt (null for a door moved by its partner). MemoryCamera highlights it.
+    public Interactable Prompt => interactable;
+
     bool open;
     float t;                 // 0 = shut, 1 = open
     Quaternion closedRotation;
@@ -48,7 +53,7 @@ public class OpenableDoor : MonoBehaviour
         if (interactable == null) interactable = gameObject.AddComponent<Interactable>();
         interactable.promptAnchor = promptAnchor;
         interactable.promptOffset = promptOffset;
-        interactable.showRange = 3.5f;
+        interactable.showRange = NormalShowRange;
         interactable.useRange = 1.9f;
         interactable.onInteract.AddListener(Toggle);
         UpdateLabel();

@@ -22,6 +22,8 @@ public class InteractPrompts : MonoBehaviour
     const float MaxLookAngle  = 28f;  // how close to the middle of the view something must be to use it...
     const float NearLookAngle = 45f;  // ...widening to this when you're right up against it
     const float KeepBonus     = 8f;   // the focused one stays focused unless another is clearly better
+    const float HighlightBonus = 10f; // a highlighted thing (memory camera) wins over a door handle next to it
+    static readonly Color Gold = new Color(1f, 0.8f, 0.35f);
 
     class Marker
     {
@@ -79,7 +81,7 @@ public class InteractPrompts : MonoBehaviour
 
     void OnTap(Vector2 screenPos)
     {
-        if (MemoryPlayer.IsOpen || MemoryPlayer.ClosedOnFrame == Time.frameCount) return;
+        if (MemoryPlayer.AnyOverlayOpen || MemoryPlayer.OverlayJustClosed) return;
         if (focused != null) Use(focused);
     }
 
@@ -89,9 +91,9 @@ public class InteractPrompts : MonoBehaviour
         if (cam == null) return;
         float dt = Time.unscaledDeltaTime;
 
-        // Hidden (and E does nothing here) while a video memory is playing, or on the frame it closed.
-        canvas.enabled = !MemoryPlayer.IsOpen;
-        if (MemoryPlayer.IsOpen || MemoryPlayer.ClosedOnFrame == Time.frameCount) { focused = null; return; }
+        // Hidden (and E does nothing here) while the intro or a video memory is up, or on the frame it closed.
+        canvas.enabled = !MemoryPlayer.AnyOverlayOpen;
+        if (MemoryPlayer.AnyOverlayOpen || MemoryPlayer.OverlayJustClosed) { focused = null; return; }
 
         // Which one is in focus? The usable one nearest the middle of the view. Up close the allowed
         // angle widens (a low cupboard handle can be below the screen when you stand at it), and
@@ -108,7 +110,7 @@ public class InteractPrompts : MonoBehaviour
             float allowed = Mathf.Lerp(NearLookAngle, MaxLookAngle, Mathf.InverseLerp(0.6f, it.useRange, dist));
             if (it == previous) allowed += KeepBonus;
             if (angle > allowed || !Visible(cam, it)) continue;
-            float score = angle - (it == previous ? KeepBonus : 0f);
+            float score = angle - (it == previous ? KeepBonus : 0f) - (it.highlight ? HighlightBonus : 0f);
             if (score < bestScore) { bestScore = score; focused = it; }
         }
 
@@ -159,13 +161,17 @@ public class InteractPrompts : MonoBehaviour
             float near = 1f - Mathf.InverseLerp(it.useRange, it.showRange, dist) * 0.5f;
             m.group.alpha = m.shown * near;
             float f = Smooth(m.focus);
-            m.dot.color = new Color(1, 1, 1, 1f - f);
-            m.dot.rectTransform.localScale = Vector3.one * (1f - 0.5f * f);
+            // Highlighted (memory cameras): gold, bigger, gently pulsing. Everything else: a quiet white dot.
+            Color tint = it.highlight ? Gold : Color.white;
+            float pulse = it.highlight ? 1.35f + 0.2f * Mathf.Sin(Time.unscaledTime * 4f) : 0.85f;
+            m.dot.color = new Color(tint.r, tint.g, tint.b, (it.highlight ? 1f : 0.7f) * (1f - f));
+            m.dot.rectTransform.localScale = Vector3.one * pulse * (1f - 0.5f * f);
             m.key.sprite = MobileControls.IsTouchActive ? tapSprite : keySprite;
-            m.key.color = new Color(1, 1, 1, f);
+            Color keyTint = it.highlight ? Color.Lerp(Color.white, Gold, 0.55f) : Color.white;
+            m.key.color = new Color(keyTint.r, keyTint.g, keyTint.b, f);
             m.key.rectTransform.localScale = Vector3.one * (0.55f + 0.45f * f + 0.18f * Mathf.Sin(m.pulse * Mathf.PI));
             m.label.text = it.label;
-            m.label.color = new Color(1, 1, 1, f);
+            m.label.color = new Color(tint.r, tint.g, tint.b, f);
         }
     }
 
