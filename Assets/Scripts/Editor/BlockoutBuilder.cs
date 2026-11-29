@@ -710,6 +710,7 @@ public static class BlockoutBuilder
     // Openable doors (vlog photos 5, 6, 12, 17-20). The wardrobe, the under-counter fridge, the two
     // cupboards under the counter and the two wall cupboards become hollow, with hinged doors that
     // swing open with E (OpenableDoor.cs + the E prompts), and the things I keep inside them.
+    // The bathroom's sliding door also slides shut / open with E.
     //
     // Bilbao > Make Doors Openable  swaps the solid blocks in the open room for these WITHOUT
     // rebuilding, so hand edits are kept. Running it again replaces them (no duplicates).
@@ -888,6 +889,45 @@ public static class BlockoutBuilder
         Box(o, "Basket_2",   0.3f,  1.62f, 3.61f, 0.4f, 0.17f, 0.3f, WhiteGloss, solid: false);
         Box(o, "Wardrobe_Bag",  0.3f, 2.05f, 3.05f, 0.35f, 0.24f, 0.4f, olive, solid: false);
         Box(o, "Wardrobe_Box2", 0.3f, 2.04f, 3.55f, 0.4f, 0.22f, 0.35f, Cardboard, solid: false);
+
+        // ---------------- Bathroom sliding door: E slides it shut along its oak rail, and open again ----------------
+        // The door box is scaled, so it and its pulls go under an unscaled "BathroomDoor" pivot that moves.
+        Transform slide = FindIn(room, "SlidingDoor");
+        if (slide != null)
+        {
+            Transform pivot = slide.parent.name == "BathroomDoor" ? slide.parent : null;
+            if (pivot == null)
+            {
+                pivot = new GameObject("BathroomDoor").transform;
+                Undo.RegisterCreatedObjectUndo(pivot.gameObject, "Make Doors Openable");
+                pivot.SetParent(slide.parent, false);
+                pivot.localPosition = slide.localPosition;
+                Undo.SetTransformParent(slide, pivot, "Make Doors Openable");
+                Transform outerPull = FindIn(room, "DoorPull");
+                if (outerPull != null) Undo.SetTransformParent(outerPull, pivot, "Make Doors Openable");
+            }
+            Transform pull = FindIn(pivot, "DoorPull");
+            if (pull != null && FindIn(pivot, "DoorPull_Inside") == null)
+            {
+                // a matching pull on the bathroom side, so it looks right from inside too
+                GameObject inside = Object.Instantiate(pull.gameObject, pivot);
+                inside.name = "DoorPull_Inside";
+                Vector3 lp = pull.localPosition; lp.x = -lp.x; inside.transform.localPosition = lp;
+                Undo.RegisterCreatedObjectUndo(inside, "Make Doors Openable");
+            }
+            foreach (var c in pivot.GetComponents<OpenableDoor>()) Undo.DestroyObjectImmediate(c);
+            foreach (var c in pivot.GetComponents<Interactable>()) Undo.DestroyObjectImmediate(c);
+
+            OpenableDoor bath = Undo.AddComponent<OpenableDoor>(pivot.gameObject);
+            bath.thing = "bathroom door";
+            bath.startsOpen = true;                         // parked open, as in the photos
+            float closedZ = (BathDoorStart + BathDoorEnd) / 2f;
+            bath.slideBy = new Vector3(0f, 0f, pivot.localPosition.z - closedZ);
+            bath.swingTime = 0.7f;
+            bath.promptAnchor = pull != null ? pull : pivot;
+            bath.promptOffset = new Vector3(-0.06f, 0f, 0f); // on the corridor side of the pull
+            foreach (Transform t in pivot.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = false;
+        }
 
         // Everything riding on a door moves with it, so none of it can be static.
         foreach (OpenableDoor door in o.GetComponentsInChildren<OpenableDoor>(true))
