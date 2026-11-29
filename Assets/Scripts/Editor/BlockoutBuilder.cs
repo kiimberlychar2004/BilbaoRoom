@@ -66,6 +66,7 @@ public static class BlockoutBuilder
         BuildWindow(Group(r, "Window"));
         BuildLights(Group(r, "Lights"));
         BuildPhotoDetails(r);
+        BuildLaptop(r);
         AimSunThroughWindow();
 
         Selection.activeGameObject = room;
@@ -266,9 +267,7 @@ public static class BlockoutBuilder
         Box(p, "ShelfTop",     0.15f, 2.235f, 4.5f,  0.3f,  0.03f, 1.4f,  Oak);
         Box(p, "ShelfBack",    0.01f, 1.9f,   4.5f,  0.02f, 0.67f, 1.36f, Oak, solid: false);
 
-        // On the desk: laptop, lamp, red water bottle.
-        Box(p, "Laptop",       0.285f, 0.758f, 4.6f,  0.23f, 0.015f, 0.33f, Black, solid: false);
-        Box(p, "LaptopScreen", 0.165f, 0.865f, 4.6f,  0.01f, 0.22f,  0.33f, Black, solid: false);
+        // On the desk: lamp, red water bottle. (The laptop: see BuildLaptop.)
         Cyl(p, "LampBase",     0.12f,  0.76f,  5.05f, 0.12f, 0.02f, Black);
         Cyl(p, "LampArm",      0.12f,  0.95f,  5.05f, 0.015f, 0.38f, Black);
         Cyl(p, "LampShade",    0.2f,   1.12f,  5.05f, 0.12f, 0.08f, Black);
@@ -483,6 +482,226 @@ public static class BlockoutBuilder
         foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
             if (t.name == name) return t;
         return null;
+    }
+
+    // ======================================================================
+    // My laptop (ASUS TUF Gaming A14) on the desk, from photo 8: black, 311 x 227 mm,
+    // backlit keyboard and my stickers (straightened out of the photo onto the deck),
+    // the screen showing my Spotify screenshot, the lid tilted back ~110 degrees.
+    // It plays "Cheer Me On" with music notes floating out while it plays (LaptopMusic.cs).
+    //
+    // Bilbao > Add Laptop From Photo  swaps it into the room that's open now, WITHOUT rebuilding,
+    // so anything added by hand is kept. Running it again replaces it (no duplicates).
+    // ======================================================================
+    [MenuItem("Bilbao/Add Laptop From Photo")]
+    public static void AddLaptopToOpenRoom()
+    {
+        GameObject room = GameObject.Find("Room");
+        if (room == null)
+        {
+            EditorUtility.DisplayDialog("No room found", "Open the BilbaoRoom scene first.", "OK");
+            return;
+        }
+        materialCache.Clear();
+        Undo.SetCurrentGroupName("Add Laptop From Photo");
+        BuildLaptop(room.transform);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(room.scene);
+        UnityEditor.SceneManagement.EditorSceneManager.SaveScene(room.scene);
+
+        bool hasSong = FindSong() != null;
+        EditorUtility.DisplayDialog("Laptop added", hasSong
+            ? "The laptop is on the desk and plays " + FindSong().name + ". Press Play and walk over to it."
+            : "The laptop is on the desk.\n\nTo make it play music, put the song in Assets/Audio with \"cheer\" in " +
+              "its file name (e.g. CheerMeOn.mp3), then run Bilbao > Add Laptop From Photo again.", "OK");
+    }
+
+    static void BuildLaptop(Transform room)
+    {
+        // Replace the old block-out laptop, and anything an earlier run made.
+        foreach (string old in new[] { "Laptop", "LaptopScreen", "Laptop_ASUS" })
+            foreach (Transform t in room.GetComponentsInChildren<Transform>(true))
+                if (t != null && t.name == old) { Undo.DestroyObjectImmediate(t.gameObject); break; }
+
+        Transform p = Group(room, "Laptop_ASUS");
+        Undo.RegisterCreatedObjectUndo(p.gameObject, "Add Laptop From Photo");
+
+        // Base: 311 mm wide (along the desk, Z) x 227 mm deep (X) x 17 mm thick, hinge toward the wall.
+        const float deskTop = 0.75f, hingeX = 0.17f, depth = 0.227f, width = 0.311f, thick = 0.017f, z = 4.6f;
+        float baseX = hingeX + depth / 2f;
+        Box(p, "Laptop_Base", baseX, deskTop + thick / 2f, z,  depth, thick, width, Black, solid: false);
+
+        // Keyboard deck: the photo of my keyboard + stickers, lying on top. Texture "up" points to the hinge.
+        Picture(p, "Laptop_Deck", new Vector3(baseX, deskTop + thick + 0.0005f, z),
+                Quaternion.Euler(90f, -90f, 0f), new Vector2(width, depth),
+                Photo("Laptop_Deck", "LaptopDeck", 0.35f, glow: 0f));
+
+        // Lid, tilted back 20 degrees past upright (a ~110 degree opening).
+        const float tilt = 20f, lidHeight = 0.215f, lidThick = 0.006f;
+        Quaternion lean = Quaternion.AngleAxis(tilt, Vector3.forward);
+        Vector3 lidUp = lean * Vector3.up, lidFront = lean * Vector3.right; // front faces me, at the chair
+        Vector3 hinge = new Vector3(hingeX, deskTop + thick, z);
+        Vector3 lidCentre = hinge + lidUp * (lidHeight / 2f);
+        GameObject lid = Box(p, "Laptop_Lid", lidCentre.x, lidCentre.y, lidCentre.z, lidThick, lidHeight, width, Black, solid: false);
+        lid.transform.localRotation = lean;
+
+        // Screen: my Spotify screenshot (16:10, like the real 2.5K screen), glowing softly.
+        Picture(p, "Laptop_Screen", lidCentre + lidFront * (lidThick / 2f + 0.0005f) + lidUp * 0.004f,
+                lean * Quaternion.Euler(0f, -90f, 0f), new Vector2(0.29f, 0.29f / 1.6f),
+                Photo("Laptop_Screen", "LaptopScreen", 0.6f, glow: 1.0f));
+
+        // ---- Music: the song plays from the laptop, notes float up out of it while it plays ----
+        GameObject music = new GameObject("Laptop_Music");
+        music.transform.SetParent(p, false);
+        music.transform.localPosition = new Vector3(hingeX + 0.05f, deskTop + thick + 0.03f, z);
+
+        AudioSource audio = music.AddComponent<AudioSource>();
+        audio.clip = FindSong();
+        audio.loop = true;
+        audio.playOnAwake = false;          // LaptopMusic starts it
+        audio.volume = 0.7f;
+        audio.spatialBlend = 1f;            // 3D: louder as you walk up to the desk
+        audio.rolloffMode = AudioRolloffMode.Logarithmic;
+        audio.minDistance = 0.8f;
+        audio.maxDistance = 8f;
+
+        ParticleSystem notes = MusicNotes(music);
+        LaptopMusic player = music.AddComponent<LaptopMusic>();
+        player.source = audio;
+        player.notes = notes;
+    }
+
+    // The first audio file in Assets/Audio with "cheer" in its name (e.g. CheerMeOn.mp3), or null.
+    static AudioClip FindSong()
+    {
+        foreach (string guid in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Audio" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (System.IO.Path.GetFileName(path).ToLowerInvariant().Contains("cheer"))
+                return AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+        }
+        return null;
+    }
+
+    // A flat picture (Unity's Quad) with no collider.
+    static GameObject Picture(Transform parent, string name, Vector3 centre, Quaternion rotation, Vector2 size, Material mat)
+    {
+        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        Place(go, parent, name, centre, new Vector3(size.x, size.y, 1f), mat, solid: false);
+        go.transform.localRotation = rotation;
+        return go;
+    }
+
+    // A material showing one of the photos in Assets/Textures/Room. glow > 0 makes it light up (a screen).
+    static Material Photo(string name, string texture, float smoothness, float glow)
+    {
+        Material mat = Mat(name, Color.white, smoothness);
+        Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Room/" + texture + ".jpg");
+        if (tex != null)
+        {
+            mat.SetTexture("_BaseMap", tex);
+            mat.SetColor("_BaseColor", Color.white);
+            if (glow > 0f)
+            {
+                mat.SetTexture("_EmissionMap", tex);
+                mat.SetColor("_EmissionColor", Color.white * glow);
+                mat.EnableKeyword("_EMISSION");
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            }
+            EditorUtility.SetDirty(mat);
+        }
+        return mat;
+    }
+
+    // Soft white music notes (two shapes, picked at random) drifting up and toward the chair, swaying a little.
+    static ParticleSystem MusicNotes(GameObject host)
+    {
+        const string texPath = "Assets/Textures/Room/MusicNotes.png";
+        if (AssetImporter.GetAtPath(texPath) is TextureImporter importer && !importer.alphaIsTransparency)
+        {
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = true;
+            importer.SaveAndReimport();
+        }
+
+        string matPath = MaterialFolder + "/MusicNotes.mat";
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        if (mat == null)
+        {
+            mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+            mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texPath));
+            mat.SetColor("_BaseColor", Color.white);
+            // See-through (alpha blended), like any soft particle.
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+            AssetDatabase.CreateAsset(mat, matPath);
+        }
+
+        ParticleSystem ps = host.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = true;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, 3.5f);
+        main.startSpeed = 0f;
+        main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.06f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(-0.35f, 0.35f);
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.97f, 0.9f), new Color(1f, 0.85f, 0.6f));
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 24;
+
+        var emission = ps.emission;
+        emission.rateOverTime = 2f;                         // about two notes a second
+
+        var shape = ps.shape;                               // they come from across the keyboard, by the screen
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(0.06f, 0.01f, 0.26f);
+
+        var velocity = ps.velocityOverLifetime;             // up, and drifting toward the chair
+        velocity.enabled = true;
+        velocity.space = ParticleSystemSimulationSpace.World;
+        velocity.x = new ParticleSystem.MinMaxCurve(0.02f, 0.06f);
+        velocity.y = new ParticleSystem.MinMaxCurve(0.10f, 0.16f);
+        velocity.z = new ParticleSystem.MinMaxCurve(-0.03f, 0.03f);
+
+        var noise = ps.noise;                               // a gentle sway
+        noise.enabled = true;
+        noise.strength = 0.05f;
+        noise.frequency = 0.8f;
+
+        var rotation = ps.rotationOverLifetime;
+        rotation.enabled = true;
+        rotation.z = new ParticleSystem.MinMaxCurve(-0.5f, 0.5f);
+
+        var fade = ps.colorOverLifetime;                    // fade in, float, fade out
+        fade.enabled = true;
+        var gradient = new Gradient();
+        gradient.SetKeys(
+            new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(1f, 0.7f), new GradientAlphaKey(0f, 1f) });
+        fade.color = new ParticleSystem.MinMaxGradient(gradient);
+
+        var sheet = ps.textureSheetAnimation;               // ♪ or ♫, picked at random
+        sheet.enabled = true;
+        sheet.numTilesX = 2;
+        sheet.numTilesY = 1;
+        sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f);
+        sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, 1.99f);
+
+        var renderer = host.GetComponent<ParticleSystemRenderer>();
+        renderer.renderMode = ParticleSystemRenderMode.Billboard;
+        renderer.sharedMaterial = mat;
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+
+        ps.Play();
+        return ps;
     }
 
     static Material WallWhite    => Mat("WallWhite",    new Color(0.92f, 0.92f, 0.90f), 0.1f);
