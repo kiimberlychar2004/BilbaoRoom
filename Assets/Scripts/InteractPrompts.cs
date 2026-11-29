@@ -4,8 +4,8 @@
 //   * up close and looking at it, the circle turns into an "E" key (or "TAP" on phones) with a label
 //   * press E (or tap the screen on a phone) to use it
 // Hidden behind walls, and only one object is "focused" at a time (the one nearest the middle of the view).
-// If something you're close to is off screen (say, a low cupboard below your view), its prompt sticks
-// to the edge of the screen with a little arrow pointing at it, and E still works.
+// If the thing you'd use is just off screen (say, a low cupboard below your view), its prompt sticks
+// to the edge of the screen with a little arrow pointing at it, and E still works. Only that one.
 //
 // Nothing needs adding to the scene: it starts itself when the game loads (like FpsCounter).
 // The pictures live in Assets/Resources/Prompts (KeyE.png, Tap.png, Dot.png, Arrow.png).
@@ -20,7 +20,7 @@ using UnityEngine.InputSystem;
 public class InteractPrompts : MonoBehaviour
 {
     const float MaxLookAngle  = 28f;  // how close to the middle of the view something must be to use it...
-    const float NearLookAngle = 60f;  // ...widening to this when you're right up against it
+    const float NearLookAngle = 45f;  // ...widening to this when you're right up against it
     const float KeepBonus     = 8f;   // the focused one stays focused unless another is clearly better
 
     class Marker
@@ -119,9 +119,9 @@ public class InteractPrompts : MonoBehaviour
             Vector3 screen = cam.WorldToScreenPoint(it.PromptPosition);
             float dist = Vector3.Distance(cam.transform.position, it.PromptPosition);
             bool onScreen = screen.z > 0f && screen.x > 0 && screen.x < Screen.width && screen.y > 0 && screen.y < Screen.height;
-            // Off screen (e.g. below you when you're standing right at it): keep the prompt pinned to
-            // the edge of the screen with an arrow pointing at it, for anything you're close enough to use.
-            bool pinned = !onScreen && (it == focused || dist <= it.useRange);
+            // Off screen (e.g. just below you when you're standing right at it): only the one you'd use
+            // with E stays, pinned to the edge of the screen with an arrow. Everything else off screen hides.
+            bool pinned = !onScreen && it == focused;
             bool show = (onScreen || pinned) && dist <= it.showRange && Visible(cam, it);
             Vector2 pos = screen;
             Vector2 edgeDir = Vector2.zero;
@@ -167,7 +167,7 @@ public class InteractPrompts : MonoBehaviour
         float k = Mathf.Min((centre.x - margin) / Mathf.Max(Mathf.Abs(d.x), 0.001f),
                             (centre.y - margin) / Mathf.Max(Mathf.Abs(d.y), 0.001f));
         dir = d.normalized;
-        return centre + d * Mathf.Min(k, 1f);
+        return centre + d * k;   // always all the way out to the edge (behind-you points can project inside)
     }
 
     // Not behind a wall? (The player's own capsule is ignored: the line starts inside it.)
