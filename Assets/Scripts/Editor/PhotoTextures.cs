@@ -108,9 +108,12 @@ public static class PhotoTextures
         }
         AssetDatabase.SaveAssets();
 
+        // Rounded edges on the furniture (RoundedEdges.cs), so every "Add ..." menu keeps them.
+        int rounded = RoundedEdges.Apply(room);
+
         EditorSceneManager.MarkSceneDirty(room.scene);
         EditorSceneManager.SaveScene(room.scene);
-        Debug.Log($"Photo textures applied: {tiled.Count} materials, {changed} boxes given real-size mapping.");
+        Debug.Log($"Photo textures applied: {tiled.Count} materials, {changed} boxes given real-size mapping, {rounded} rounded.");
     }
 
     static Texture2D LoadTexture(string name, TextureWrapMode wrap)

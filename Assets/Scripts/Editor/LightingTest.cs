@@ -8,6 +8,10 @@
 //     this once in the editor and stores it in textures ("lightmaps"), so it's cheap at runtime -
 //     good for the web build too.
 //   - A reflection probe so steel, granite, glass and the mirror reflect the room.
+//   - Light probes: a grid of points that remember the baked light, so things that MOVE (the cupboard,
+//     wardrobe, fridge and bathroom doors) are lit to match the room. Small things (bottles, cups, pens)
+//     use them too instead of taking up lightmap space.
+//   - Rounds the furniture edges first (RoundedEdges.cs), so the bake sees the final shapes.
 //   - A post-processing "colour grade": filmic tonemapping, warm white balance, bloom, vignette.
 //
 // Everything it changes is in the scene or in Assets/Settings, so Git can undo it.
@@ -38,10 +42,13 @@ public static class LightingTest
             return;
         }
 
+        RoundedEdges.Apply(GameObject.Find("Room"));
         SetUpLights();
         KeepSeeThroughThingsOutOfBake();
+        SmallThingsUseLightProbes();
         Transform lightingRoot = FreshRoot("Lighting");
         AddReflectionProbe(lightingRoot);
+        AddLightProbes(lightingRoot);
         AddColourGrade(lightingRoot);
         EnablePostProcessingOnCamera();
         ApplyLightingSettings();
@@ -115,6 +122,36 @@ public static class LightingTest
     }
 
     // A reflection probe the size of the room, so shiny things reflect the room (not the default sky).
+    // Anything under ~15 cm gets its light from the probes rather than its own patch of lightmap:
+    // looks the same at that size, bakes faster and keeps the lightmaps (and the web download) small.
+    static void SmallThingsUseLightProbes()
+    {
+        GameObject room = GameObject.Find("Room");
+        foreach (MeshRenderer r in room.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            if (!r.gameObject.isStatic) continue;   // moving things use probes already
+            Vector3 size = r.bounds.size;
+            bool small = Mathf.Max(size.x, Mathf.Max(size.y, size.z)) < 0.15f;
+            ReceiveGI want = small ? ReceiveGI.LightProbes : ReceiveGI.Lightmaps;
+            if (r.receiveGI == want) continue;
+            Undo.RecordObject(r, "Golden hour");
+            r.receiveGI = want;
+        }
+    }
+
+    // A grid of light probes through the room: every ~40-45 cm, at floor, cupboard, eye and ceiling height.
+    static void AddLightProbes(Transform parent)
+    {
+        GameObject go = new GameObject("RoomLightProbes");
+        go.transform.SetParent(parent, false);
+        var probes = new System.Collections.Generic.List<Vector3>();
+        foreach (float y in new[] { 0.15f, 0.6f, 1.1f, 1.7f, 2.2f })
+            foreach (float x in new[] { 0.2f, 0.65f, 1.05f, 1.4f, 1.75f, 2.15f, 2.55f })   // misses the bathroom wall at X 1.5-1.6
+                for (float z = 0.2f; z <= 5.35f; z += 0.45f)
+                    probes.Add(new Vector3(x, y, z));
+        go.AddComponent<LightProbeGroup>().probePositions = probes.ToArray();
+    }
+
     static void AddReflectionProbe(Transform parent)
     {
         GameObject go = new GameObject("RoomReflections");
@@ -192,7 +229,7 @@ public static class LightingTest
         settings.bakedGI = true;
         settings.realtimeGI = false;
         settings.lightmapper = LightingSettings.Lightmapper.ProgressiveGPU; // falls back to CPU if needed
-        settings.lightmapResolution = 24;     // texels per metre - plenty for a small room
+        settings.lightmapResolution = 40;     // texels per metre: crisp soft shadows in a small room
         settings.lightmapPadding = 2;
         settings.lightmapMaxSize = 2048;
         settings.directSampleCount = 32;
@@ -202,6 +239,9 @@ public static class LightingTest
         settings.indirectScale = 1.2f;        // a little extra bounce light, for warmth
         settings.ao = true;                   // soft darkening where surfaces meet
         settings.aoMaxDistance = 0.4f;
+        settings.aoExponentIndirect = 1.2f;   // a little stronger in the corners
+        settings.aoExponentDirect = 0.3f;
+        settings.lightmapCompression = LightmapCompression.NormalQuality;
         EditorUtility.SetDirty(settings);
 
         Lightmapping.lightingSettings = settings;
