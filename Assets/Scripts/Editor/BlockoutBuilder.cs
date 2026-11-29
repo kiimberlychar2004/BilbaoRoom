@@ -65,6 +65,7 @@ public static class BlockoutBuilder
         BuildBed(Group(r, "Bed"));
         BuildWindow(Group(r, "Window"));
         BuildLights(Group(r, "Lights"));
+        BuildPhotoDetails(r);
         AimSunThroughWindow();
 
         Selection.activeGameObject = room;
@@ -114,7 +115,7 @@ public static class BlockoutBuilder
     static void BuildEntry(Transform p)
     {
         Box(p, "EntryDoor",   1.05f, 1.05f, -0.05f,  0.9f, 2.1f, 0.045f, Oak);
-        Box(p, "DoorHandle",  0.72f, 1.0f,   0.0f,   0.12f, 0.02f, 0.03f, Steel, solid: false);
+        // (Door handle: see BuildPhotoDetails - it's on the bathroom side.)
 
         // Oak trim around the door (the right side is hidden by the bathroom wall).
         Box(p, "Trim_Left",   0.565f, 1.07f,  0.005f, 0.07f, 2.14f, 0.01f, Oak, solid: false);
@@ -126,7 +127,7 @@ public static class BlockoutBuilder
 
         // Thermostat and socket on the bathroom's outer wall, facing the bed (photo 1).
         Box(p, "Thermostat",  1.62f, 1.5f, BathLength + 0.005f,  0.08f, 0.08f, 0.01f, WhiteGloss, solid: false);
-        Box(p, "BedSocket",   2.45f, 0.8f, BathLength + 0.005f,  0.15f, 0.08f, 0.01f, WhiteGloss, solid: false);
+        Box(p, "BedSocket",   2.45f, 1.07f, BathLength + 0.005f,  0.15f, 0.08f, 0.01f, WhiteGloss, solid: false);
 
         // Cardboard box on the floor by the wardrobe, just past the corridor (photos 1 and 5).
         Box(p, "CardboardBox", 0.85f, 0.15f, BathLength + 0.2f,  0.4f, 0.3f, 0.3f, Cardboard);
@@ -159,7 +160,7 @@ public static class BlockoutBuilder
 
         // Sliding oak door, parked open beside the opening, toward the bed (photo 5).
         Box(p, "SlidingDoor", 1.475f, 1.05f, BathDoorEnd + 0.45f,  0.04f, 2.1f, 0.9f, Oak);
-        Box(p, "DoorRail",    1.47f,  2.14f, BathDoorStart + 0.9f, 0.04f, 0.05f, 1.9f, Steel, solid: false);
+        // (The oak box rail the door slides on: see BuildPhotoDetails.)
         Cyl(p, "DoorPull",    1.452f, 1.0f,  BathDoorEnd + 0.08f,  0.06f, 0.005f, Steel, axis: 'x');
 
         // Shower in the far corner against the back wall: tray 1.0 x 1.0, glass on two sides (photo 2).
@@ -373,6 +374,117 @@ public static class BlockoutBuilder
     // ======================================================================
     // Materials (colours). Saved in Assets/Materials/Room so you can edit them later.
     // ======================================================================
+    // ======================================================================
+    // Details from the photo looking from the bed back toward the entry (photo 7):
+    // the oak box rail the bathroom door slides on, my clothes hanging off it on chained hangers,
+    // the headboard, the corridor ceiling (vent grille, downlight, smoke detector),
+    // the key-card holder by the front door, and the door's lever handle on the bathroom side.
+    //
+    // Bilbao > Add Details From Photo 7  adds these to the room that's open now, WITHOUT rebuilding it,
+    // so anything added by hand in the scene is kept. Running it again replaces them (no duplicates).
+    // ======================================================================
+    [MenuItem("Bilbao/Add Details From Photo 7")]
+    public static void AddPhotoDetailsToOpenRoom()
+    {
+        GameObject room = GameObject.Find("Room");
+        if (room == null)
+        {
+            EditorUtility.DisplayDialog("No room found", "Open the BilbaoRoom scene first.", "OK");
+            return;
+        }
+        materialCache.Clear();
+        Undo.SetCurrentGroupName("Add Details From Photo 7");
+        BuildPhotoDetails(room.transform);
+        // Give the new oak pieces real-size wood grain like the rest of the room (also saves the scene).
+        PhotoTextures.Apply();
+        Debug.Log("Added the details from photo 7.");
+    }
+
+    static void BuildPhotoDetails(Transform room)
+    {
+        // Replace anything an earlier run (or the old block-out) made, so nothing is doubled up.
+        foreach (string old in new[] { "PhotoDetails", "DoorRail", "DoorHandle" })
+            foreach (Transform t in room.GetComponentsInChildren<Transform>(true))
+                if (t != null && t.name == old) { Undo.DestroyObjectImmediate(t.gameObject); break; }
+
+        Transform p = Group(room, "PhotoDetails");
+        Undo.RegisterCreatedObjectUndo(p.gameObject, "Add Details From Photo 7");
+
+        // ---- Sliding-door rail: a chunky oak box along the whole corridor side of the bathroom,
+        //      from the entry wall to the corner by the bed, just under the lowered ceiling. ----
+        Box(p, "DoorRail_Oak", 1.44f, 2.175f, BathLength / 2f,  0.12f, 0.15f, BathLength, Oak, solid: false);
+
+        // ---- Front door: lever handle on the bathroom side, pointing toward the hinges. ----
+        Box(p, "DoorHandle_Rose",  1.38f, 1.0f, -0.02f,  0.05f, 0.05f, 0.01f, Steel, solid: false);
+        Box(p, "DoorHandle_Lever", 1.32f, 1.0f,  0.0f,   0.13f, 0.02f, 0.025f, Steel, solid: false);
+        Box(p, "DoorLock",         1.38f, 0.9f, -0.02f,  0.03f, 0.03f, 0.01f, Steel, solid: false);
+
+        // ---- Key-card holder and light switch on the corridor wall, just inside the front door. ----
+        Box(p, "KeyCardHolder", 1.495f, 1.3f,  0.25f,  0.012f, 0.12f, 0.08f, WhiteGloss, solid: false);
+        Box(p, "LightSwitch",   1.495f, 1.05f, 0.25f,  0.012f, 0.08f, 0.08f, WhiteGloss, solid: false);
+
+        // ---- Corridor ceiling (the lowered ceiling, underside at 2.25 m). ----
+        Box(p, "CeilingVent",    0.8f,  2.245f, 1.7f,  0.55f, 0.01f, 0.55f, Grey, solid: false);
+        Cyl(p, "Downlight_Hall", 1.05f, 2.245f, 0.9f,  0.09f, 0.01f, WhiteGloss);
+        Cyl(p, "SmokeDetector",  1.05f, 2.23f,  0.55f, 0.1f,  0.04f, WhiteGloss);
+
+        // ---- Headboard: oak panel with a grey top edge, against the bathroom wall behind the pillow. ----
+        Box(p, "Headboard",      2.2f, 0.65f,  BathLength + 0.015f,  0.95f, 0.6f,  0.03f, Oak, solid: false);
+        Box(p, "Headboard_Edge", 2.2f, 0.955f, BathLength + 0.015f,  0.95f, 0.02f, 0.035f, Grey, solid: false);
+        // The socket sits just above the headboard, not behind it.
+        Transform socket = FindIn(room, "BedSocket");
+        if (socket != null)
+        {
+            Undo.RecordObject(socket, "Add Details From Photo 7");
+            Vector3 s = socket.localPosition; s.y = 1.07f; socket.localPosition = s;
+        }
+
+        // ---- My clothes, hanging off the rail near the corner by the bed.
+        //      Each hanger hooks onto the one above it, so they cascade down the wall. ----
+        Material blackTee = Mat("Clothes_Black", new Color(0.08f, 0.08f, 0.085f), 0.05f);
+        Material gingham  = Fabric("Clothes_Gingham", "Gingham");
+        Material brownTee = Mat("Clothes_Brown",  new Color(0.40f, 0.31f, 0.24f), 0.05f);
+        Material floral   = Fabric("Clothes_Floral",  "Floral");
+
+        float wall = 1.5f; // corridor-side face of the bathroom wall
+        //       name            z      top    length width  layer  material
+        Garment(p, "Tee_Black",    2.85f, 2.08f, 0.50f, 0.50f, 0.03f, blackTee);
+        Garment(p, "Top_Gingham",  2.78f, 1.92f, 0.72f, 0.60f, 0.05f, gingham);
+        Garment(p, "Tee_Brown",    2.72f, 1.76f, 0.52f, 0.62f, 0.07f, brownTee);
+        Garment(p, "Dress_Floral", 2.68f, 1.56f, 0.95f, 0.38f, 0.09f, floral);
+
+        void Garment(Transform parent, string name, float z, float top, float length, float width,
+                     float layer, Material mat)
+        {
+            float x = wall - layer;
+            Box(parent, name, x, top - length / 2f, z,  0.015f, length, width, mat, solid: false);
+            // Wire hanger: shoulder bar, plus a hook up to the rail or the hanger above.
+            Box(parent, name + "_Hanger", x, top + 0.01f, z,  0.006f, 0.006f, width * 0.8f, Steel, solid: false);
+            Box(parent, name + "_Hook",   x, top + 0.07f, z,  0.006f, 0.12f,  0.006f,        Steel, solid: false);
+        }
+    }
+
+    // A fabric material using one of the textures cropped from photo 7 (one copy of the print per garment).
+    static Material Fabric(string name, string texture)
+    {
+        Material mat = Mat(name, Color.white, 0.05f);
+        Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Room/" + texture + ".jpg");
+        if (tex != null && mat.GetTexture("_BaseMap") != tex)
+        {
+            mat.SetTexture("_BaseMap", tex);
+            mat.SetColor("_BaseColor", Color.white);
+            EditorUtility.SetDirty(mat);
+        }
+        return mat;
+    }
+
+    static Transform FindIn(Transform root, string name)
+    {
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            if (t.name == name) return t;
+        return null;
+    }
+
     static Material WallWhite    => Mat("WallWhite",    new Color(0.92f, 0.92f, 0.90f), 0.1f);
     static Material CeilingWhite => Mat("CeilingWhite", new Color(0.96f, 0.96f, 0.95f), 0.05f);
     static Material FloorWood    => Mat("FloorWood",    new Color(0.52f, 0.37f, 0.25f), 0.35f);
