@@ -1027,6 +1027,7 @@ public static class BlockoutBuilder
         kitchen.videoFile = "Videos/memory_kitchen_2026-05-10.mp4";
         kitchen.caption = "10 May 2026, 23:41";
         kitchen.insideOf = crockery != null ? crockery.GetComponent<OpenableDoor>() : null;
+        kitchen.insideOfDoor = "CrockeryDoor";   // re-found by name at runtime if the doors get rebuilt
 
         // 2. Shelf above the desk (top at Y 1.58), at the window end.
         MemoryCamera desk = DjiCamera(m, "MemoryCamera_Desk", new Vector3(0.2f, 1.58f, 5.02f));

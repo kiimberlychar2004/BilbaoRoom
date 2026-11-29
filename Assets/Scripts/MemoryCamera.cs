@@ -25,6 +25,9 @@ public class MemoryCamera : MonoBehaviour
     public string caption = "";
     [Tooltip("Optional: the cupboard door that must be open before you can reach it.")]
     public OpenableDoor insideOf;
+    [Tooltip("The same door by name (e.g. CrockeryDoor). Found when the game starts, so the link survives\n" +
+             "the doors being rebuilt by Bilbao > Make Doors Openable.")]
+    public string insideOfDoor = "";
     [Tooltip("Optional: the sparkle around it, which stops once it's been found.")]
     public ParticleSystem glint;
 
@@ -41,6 +44,17 @@ public class MemoryCamera : MonoBehaviour
         interactable.useRange = 1.9f;
         interactable.onInteract.AddListener(Watch);
         UpdateLook();
+    }
+
+    void Start()
+    {
+        if (insideOf == null && !string.IsNullOrEmpty(insideOfDoor))
+        {
+            foreach (OpenableDoor door in FindObjectsOfType<OpenableDoor>(true))
+                if (door.name == insideOfDoor) { insideOf = door; break; }
+            if (insideOf == null) Debug.LogWarning($"{name}: couldn't find the door '{insideOfDoor}' it's meant to be inside.");
+        }
+        Update();   // right from the first frame: no prompt while the cupboard is shut
     }
 
     void OnDestroy() { All.Remove(this); }
