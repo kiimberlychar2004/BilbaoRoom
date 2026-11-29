@@ -34,6 +34,10 @@ public class InteractPrompts : MonoBehaviour
 
     readonly Dictionary<Interactable, Marker> markers = new Dictionary<Interactable, Marker>();
     Interactable focused;
+    static InteractPrompts instance;
+
+    // What the player is aiming at right now, if anything (the crosshair grows over it).
+    public static Interactable Focused => instance != null ? instance.focused : null;
     Canvas canvas;
     Sprite dotSprite, keySprite, tapSprite, arrowSprite;
     Font font;
@@ -48,6 +52,7 @@ public class InteractPrompts : MonoBehaviour
 
     void Awake()
     {
+        instance = this;
         canvas = gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 90;
