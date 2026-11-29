@@ -76,6 +76,31 @@ public static class PortfolioBuild
         }
     }
 
+    // Used by the automatic build on GitHub (.github/workflows/update-portfolio.yml), which runs Unity
+    // with no window and nobody to click OK. Same web settings and page as the menu item, but it builds
+    // into  Build/bilbao-room  inside this project (ignored by git); the workflow then copies that
+    // folder into the portfolio repo. It skips the screenshot (there's no screen to render to there),
+    // so the portfolio keeps its current cover image until you next use the menu item.
+    public static void BuildForCI()
+    {
+        string output = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Build", "bilbao-room"));
+        ApplyWebSettings();
+        if (Directory.Exists(output)) Directory.Delete(output, true);
+
+        BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = new[] { ScenePath },
+            locationPathName = output,
+            target = BuildTarget.WebGL,
+            options = BuildOptions.None
+        });
+
+        bool ok = report.summary.result == BuildResult.Succeeded;
+        Debug.Log("Portfolio build " + (ok ? "succeeded: " + output : "FAILED: " + report.summary.result));
+        // Tell GitHub whether it worked, so a failed build never replaces the live room.
+        EditorApplication.Exit(ok ? 0 : 1);
+    }
+
     // Renders the room from ShotPosition into a 1280x720 JPG.
     static void TakeThumbnail()
     {

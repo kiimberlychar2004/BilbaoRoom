@@ -52,6 +52,21 @@ In the Unity editor: **Bilbao → Set Up Room Scene** builds everything; **Bilba
 
 **On a phone or tablet:** left thumb to walk (a joystick appears under your thumb) · right thumb to look around · tap to interact (in progress). Works in the mobile browser; landscape recommended.
 
+## Automatic portfolio updates
+
+Every push to `main` rebuilds the room for the web on GitHub and publishes it to my portfolio
+(`kiimberlychar2004.github.io/bilbao-room`). See [`.github/workflows/update-portfolio.yml`](.github/workflows/update-portfolio.yml).
+Pushes that only change Markdown files or `References/` are skipped. A failed build never replaces the live room.
+
+One-time setup, in this repo's **Settings → Secrets and variables → Actions**:
+
+| Secret | What to put in it |
+|---|---|
+| `UNITY_LICENSE` | The full contents of `C:\ProgramData\Unity\Unity_lic.ulf` (created when Unity Hub activates a Personal licence) |
+| `UNITY_EMAIL` | Unity account email |
+| `UNITY_PASSWORD` | Unity account password |
+| `PORTFOLIO_TOKEN` | A fine-grained GitHub token with **Contents: Read and write** on `kiimberlychar2004.github.io` only |
+
 ## Tech
 
 Unity 2022.3 LTS · URP · C# · Input System · Cinemachine · ProBuilder · Git LFS
