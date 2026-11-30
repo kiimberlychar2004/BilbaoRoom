@@ -112,6 +112,8 @@ public static class PhotoTextures
         int rounded = RoundedEdges.Apply(room);
         // Real cloth shapes for the duvet, pillow and pink blanket (SoftFurnishings.cs).
         SoftFurnishings.Apply(room);
+        // Real reflections in the bathroom mirror and the wardrobe door mirror (Mirrors.cs).
+        Mirrors.Apply(room);
 
         EditorSceneManager.MarkSceneDirty(room.scene);
         EditorSceneManager.SaveScene(room.scene);
