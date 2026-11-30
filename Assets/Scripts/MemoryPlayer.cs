@@ -18,9 +18,11 @@ public class MemoryPlayer : MonoBehaviour
 {
     public static bool IsOpen => instance != null && instance.open;
     public static int ClosedOnFrame { get; private set; } = -1;   // so the closing E press doesn't also open a door
+    public static event System.Action Closed;   // MemoryCamera listens, to fly the view back to the player
 
-    // The intro card or a video is covering the room: no prompts, no crosshair, no walking.
-    public static bool AnyOverlayOpen => IsOpen || IntroScreen.IsOpen;
+    // The intro card or a video is covering the room (or the view is flying to/from a memory camera):
+    // no prompts, no crosshair, no walking.
+    public static bool AnyOverlayOpen => IsOpen || IntroScreen.IsOpen || MemoryCamera.IsPanning;
     public static bool OverlayJustClosed => ClosedOnFrame == Time.frameCount || IntroScreen.ClosedOnFrame == Time.frameCount;
 
     static MemoryPlayer instance;
@@ -36,7 +38,8 @@ public class MemoryPlayer : MonoBehaviour
     readonly List<AudioSource> paused = new List<AudioSource>();
     readonly List<Behaviour> frozen = new List<Behaviour>();
 
-    public static void Play(string file, string heading, string date)
+    // flip = show the video mirrored left-to-right (the DJI exports came out mirrored).
+    public static void Play(string file, string heading, string date, bool flip = false)
     {
         if (instance == null)
         {
@@ -44,7 +47,7 @@ public class MemoryPlayer : MonoBehaviour
             DontDestroyOnLoad(go);
             instance = go.AddComponent<MemoryPlayer>();
         }
-        instance.Open(file, heading, date);
+        instance.Open(file, heading, date, flip);
     }
 
     void Awake()
@@ -105,7 +108,7 @@ public class MemoryPlayer : MonoBehaviour
         for (ushort i = 0; i < video.audioTrackCount; i++) video.SetDirectAudioVolume(i, SoundVolume.Effective);
     }
 
-    void Open(string file, string heading, string date)
+    void Open(string file, string heading, string date, bool flip)
     {
         open = true;
         openedAt = Time.unscaledTime;
@@ -114,6 +117,7 @@ public class MemoryPlayer : MonoBehaviour
         hint.text = MobileControls.IsTouchActive ? "Tap to close" : "E / Esc to close";
         screen.texture = null;
         screen.color = Color.black;
+        screen.uvRect = flip ? new Rect(1f, 0f, -1f, 1f) : new Rect(0f, 0f, 1f, 1f);   // a negative width mirrors it
 
         Freeze(true);
         video.url = System.IO.Path.Combine(Application.streamingAssetsPath, file).Replace('\\', '/');
@@ -145,6 +149,7 @@ public class MemoryPlayer : MonoBehaviour
         ClosedOnFrame = Time.frameCount;
         video.Stop();
         Freeze(false);
+        Closed?.Invoke();
     }
 
     // Pause the laptop music and stop the player moving / looking while a memory plays.

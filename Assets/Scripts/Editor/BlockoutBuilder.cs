@@ -829,7 +829,7 @@ public static class BlockoutBuilder
         Box(o, "Crockery_Shelf1", 0.165f, 1.75f, 1.3f, 0.31f, 0.018f, 0.56f, white, solid: false);
         Box(o, "Crockery_Shelf2", 0.165f, 2.0f,  1.3f, 0.31f, 0.018f, 0.56f, white, solid: false);
         Box(o, "Crockery_OrangeMat", 0.17f, 1.522f, 1.3f, 0.26f, 0.004f, 0.5f, orange, solid: false);
-        Cyl(o, "Crockery_Bowl",   0.17f, 1.56f, 1.24f, 0.2f, 0.07f, WhiteGloss);
+        Cyl(o, "Crockery_Bowl",   0.17f, 1.56f, 1.28f, 0.2f, 0.07f, WhiteGloss);   // between the memory camera and the glasses
         Cyl(o, "Crockery_Glass1", 0.17f, 1.575f,1.45f, 0.06f, 0.1f, GlassMat);
         Cyl(o, "Crockery_Glass2", 0.17f, 1.575f,1.53f, 0.06f, 0.1f, GlassMat);
         Cyl(o, "Crockery_Colander", 0.17f, 1.8f, 1.2f, 0.22f, 0.08f, green);
@@ -1020,9 +1020,15 @@ public static class BlockoutBuilder
         foreach (Transform t in room.GetComponentsInChildren<Transform>(true))
             if (t.name.EndsWith("_Collider") && t.GetComponent<BoxCollider>() != null) t.gameObject.layer = 2;
 
-        // 1. Upper-left kitchen cupboard, on the orange mat between the bowl and the glasses, facing out.
+        // Each camera is turned to face what its video's first frame shows. Yaw: 0 = toward the window,
+        // 90 = straight across the room (bathroom / bed side), 180 = toward the entry door.
+        // 1. Upper-left kitchen cupboard, at the left of the orange mat, then the bowl, then the glasses.
+        //    First frame: looking out past the cooks, down the corridor toward the window.
         Transform crockery = FindIn(room, "CrockeryDoor");
-        MemoryCamera kitchen = DjiCamera(m, "MemoryCamera_Kitchen", new Vector3(0.25f, 1.524f, 1.38f));
+        Transform bowl = FindIn(room, "Crockery_Bowl");
+        if (bowl != null) bowl.localPosition = new Vector3(bowl.localPosition.x, bowl.localPosition.y, 1.28f);   // make room
+        MemoryCamera kitchen = DjiCamera(m, "MemoryCamera_Kitchen", new Vector3(0.2f, 1.524f, 1.1f), yaw: 50f);
+        kitchen.shotTilt = 8f;
         kitchen.number = 1;
         kitchen.videoFile = "Videos/memory_kitchen_2026-05-10.mp4";
         kitchen.caption = "10 May 2026, 23:41";
@@ -1030,15 +1036,18 @@ public static class BlockoutBuilder
         kitchen.insideOfDoor = "CrockeryDoor";   // re-found by name at runtime if the doors get rebuilt
 
         // 2. Shelf above the desk (top at Y 1.58), at the window end.
-        MemoryCamera desk = DjiCamera(m, "MemoryCamera_Desk", new Vector3(0.2f, 1.58f, 5.02f));
+        //    First frame: looking down over the desk chair at the bed, the entry in the far corner.
+        MemoryCamera desk = DjiCamera(m, "MemoryCamera_Desk", new Vector3(0.27f, 1.58f, 5.02f), yaw: 140f);
+        desk.shotTilt = 38f;
         desk.number = 2;
         desk.videoFile = "Videos/memory_desk_2026-05-09.mp4";
         desk.caption = "9 May 2026, 12:36";
     }
 
     // DJI Osmo Pocket 3, about 14 cm tall: black handle with the screen, joystick and orange record button,
-    // a short neck, and the gimbal arm holding the round lens. Stands on 'bottom', screen and lens facing +X.
-    static MemoryCamera DjiCamera(Transform parent, string name, Vector3 bottom)
+    // a short neck, and the gimbal arm holding the round lens. Stands on 'bottom', screen and lens facing
+    // the 'yaw' direction (0 = toward the window, 90 = across the room, i.e. its own +X).
+    static MemoryCamera DjiCamera(Transform parent, string name, Vector3 bottom, float yaw)
     {
         Material body   = Mat("DJI_Body",   new Color(0.07f, 0.07f, 0.075f), 0.35f);
         Material screen = Mat("DJI_Screen", new Color(0.18f, 0.26f, 0.38f), 0.9f, 0f, mat => MakeGlow(mat, 0.6f));
@@ -1047,6 +1056,7 @@ public static class BlockoutBuilder
 
         Transform c = Group(parent, name);
         c.localPosition = bottom;
+        c.localRotation = Quaternion.Euler(0f, yaw - 90f, 0f);
         Box(c, "Handle",      0f,      0.05f,  0f,      0.033f, 0.1f,   0.042f, body, solid: false);
         Box(c, "Screen",      0.0172f, 0.068f, 0f,      0.002f, 0.046f, 0.031f, screen, solid: false);
         Cyl(c, "Joystick",    0.0175f, 0.026f, -0.008f, 0.012f, 0.006f, Grey, axis: 'x');
