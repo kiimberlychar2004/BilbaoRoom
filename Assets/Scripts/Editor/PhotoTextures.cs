@@ -110,6 +110,8 @@ public static class PhotoTextures
 
         // Rounded edges on the furniture (RoundedEdges.cs), so every "Add ..." menu keeps them.
         int rounded = RoundedEdges.Apply(room);
+        // Real cloth shapes for the duvet, pillow and pink blanket (SoftFurnishings.cs).
+        SoftFurnishings.Apply(room);
 
         EditorSceneManager.MarkSceneDirty(room.scene);
         EditorSceneManager.SaveScene(room.scene);
