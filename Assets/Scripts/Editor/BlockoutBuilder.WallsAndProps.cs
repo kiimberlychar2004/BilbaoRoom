@@ -70,8 +70,33 @@ public static partial class BlockoutBuilder
 
         BuildExtraWalls(Group(g, "ExtraWalls"));
         BuildKitchenSink(Group(g, "KitchenSink"));
-        BuildDishRack(Group(g, "DishRack"));
+        Transform rack = Group(g, "DishRack");
+        BuildDishRack(rack);
+        rack.localPosition += Vector3.forward * RackShift;   // right next to the sink
         BuildKettle(g);
+        FitHobEnd(room);
+    }
+
+    // Kitchen layout along the counter (Z 1.0-2.8), from the entry end: sink, dish rack, empty granite, hob.
+    const float SinkStart = 1.06f, SinkEnd = 1.46f;   // basin hole, 6 cm from the end wall
+    const float RackShift = -0.14f;                  // dish rack (built at Z 1.62-2.0) slid up against the sink
+    const float HobCentre = 2.52f;                   // hob 3 cm from the wardrobe end (Z 2.27-2.77)
+
+    // The hob and the pots on it, at the wardrobe end (they're made by Build Block-out, so move them here).
+    static void FitHobEnd(Transform room)
+    {
+        SetZ("Hob", HobCentre);
+        SetZ("SteelPot", HobCentre - 0.12f);
+        SetZ("RedPot", HobCentre + 0.13f);
+        SetZ("RedPotLid", HobCentre + 0.13f);
+
+        void SetZ(string name, float z)
+        {
+            Transform t = FindIn(room, name);
+            if (t == null) return;
+            Undo.RecordObject(t, "Add Walls + Kitchen Props");
+            t.position = new Vector3(t.position.x, t.position.y, z);
+        }
     }
 
     // ======================================================================
@@ -98,28 +123,31 @@ public static partial class BlockoutBuilder
 
         // 2. Bathroom: the tiled pipe box in the corner of the entry wall and the outer wall.
         //    Its side faces the sink (photo 1); the toilet sits beside it, in the gap up to the door (photo 2).
-        Box(p, "Wall_BathShaft", 2.525f, 1.125f, 0.325f,  0.35f, 2.25f, 0.65f, Tile);
+        //    Everything here stands against the solid wall behind the toilet (Z = BathInnerStart).
+        float w0 = BathInnerStart;
+        Box(p, "Wall_BathShaft", 2.525f, 1.125f, w0 + 0.325f,  0.35f, 2.25f, 0.65f, Tile);
 
         // Toilet, now between the pipe box (X 2.35) and the door-side wall (X 1.6).
-        Box(p, "ToiletTank", 2.0f, 0.6f, 0.1f,   0.36f, 0.4f, 0.18f, WhiteGloss);
-        Box(p, "ToiletBowl", 2.0f, 0.2f, 0.4f,   0.36f, 0.4f, 0.5f,  WhiteGloss);
-        Cyl(p, "ToiletBrush", 2.27f, 0.2f, 0.12f, 0.09f, 0.38f, Mat("Plastic_Blue", new Color(0.22f, 0.33f, 0.82f), 0.5f));
+        Box(p, "ToiletTank", 2.0f, 0.6f, w0 + 0.1f,   0.36f, 0.4f, 0.18f, WhiteGloss);
+        Box(p, "ToiletBowl", 2.0f, 0.2f, w0 + 0.4f,   0.36f, 0.4f, 0.5f,  WhiteGloss);
+        Cyl(p, "ToiletBrush", 2.27f, 0.2f, w0 + 0.12f, 0.09f, 0.38f, Mat("Plastic_Blue", new Color(0.22f, 0.33f, 0.82f), 0.5f));
 
         // Two white shelves across the niche above it: towels below, toilet rolls on top (photo 2).
         Material loo = Mat("ToiletPaper", new Color(0.86f, 0.91f, 0.98f), 0.3f);
-        Box(p, "TowelShelf",  1.99f, 1.65f, 0.13f,  0.66f, 0.02f, 0.25f, WhiteGloss, solid: false);
-        Box(p, "Towels",      1.99f, 1.71f, 0.13f,  0.35f, 0.1f,  0.2f,  Bedding, solid: false);
-        Box(p, "UpperShelf",  1.99f, 2.0f,  0.13f,  0.66f, 0.02f, 0.25f, WhiteGloss, solid: false);
-        Box(p, "ToiletRolls", 1.99f, 2.1f,  0.13f,  0.35f, 0.18f, 0.2f,  loo, solid: false);
+        Box(p, "TowelShelf",  1.99f, 1.65f, w0 + 0.13f,  0.66f, 0.02f, 0.25f, WhiteGloss, solid: false);
+        Box(p, "Towels",      1.99f, 1.71f, w0 + 0.13f,  0.35f, 0.1f,  0.2f,  Bedding, solid: false);
+        Box(p, "UpperShelf",  1.99f, 2.0f,  w0 + 0.13f,  0.66f, 0.02f, 0.25f, WhiteGloss, solid: false);
+        Box(p, "ToiletRolls", 1.99f, 2.1f,  w0 + 0.13f,  0.35f, 0.18f, 0.2f,  loo, solid: false);
     }
 
     // ======================================================================
     // Kitchen sink: the granite top now has a hole, with a brushed-steel basin dropped into it.
-    // Counter: X 0-0.62, Z 1.0-2.8, Y 0.88-0.92. Basin hole: X 0.13-0.51, Z 1.22-1.58, 16 cm deep.
+    // Counter: X 0-0.62, Z 1.0-2.8, Y 0.88-0.92. Basin hole: X 0.13-0.51, Z 1.06-1.46, 16 cm deep:
+    // right at the entry end, like the video, so there's a long empty stretch of granite before the hob.
     // ======================================================================
     static void BuildKitchenSink(Transform p)
     {
-        const float x0 = 0.13f, x1 = 0.51f, z0 = 1.22f, z1 = 1.58f;
+        const float x0 = 0.13f, x1 = 0.51f, z0 = SinkStart, z1 = SinkEnd;
         const float top = 0.92f, bottom = 0.75f;
         float cx = (x0 + x1) / 2f, cz = (z0 + z1) / 2f;
 
@@ -146,7 +174,8 @@ public static partial class BlockoutBuilder
         Cyl(p, "Sink_DrainHole", cx, bottom + 0.0125f, cz, 0.035f, 0.002f, Black);
 
         // Gooseneck tap at the back, curving over the basin, with the white water filter on its tip.
-        const float tapX = 0.07f, tapZ = 1.4f, riseTop = 1.18f, bend = 0.06f;
+        const float tapX = 0.07f, riseTop = 1.18f, bend = 0.06f;
+        float tapZ = cz;
         Cyl(p, "Tap_Base",  tapX, top + 0.015f, tapZ, 0.05f, 0.03f, Steel);
         Pipe(p, "Tap_Riser", new Vector3(tapX, top + 0.03f, tapZ), new Vector3(tapX, riseTop, tapZ), 0.024f, Steel);
         Vector3 bendCentre = new Vector3(tapX + bend, riseTop, tapZ);
@@ -170,6 +199,7 @@ public static partial class BlockoutBuilder
         Box(p, "SinkUnitRoof_Back",  x0 / 2f, roofY, 1.3f,  x0, roofT, 0.6f, carcass, solid: false);
         Box(p, "SinkUnitRoof_Front", (x1 + roofD) / 2f, roofY, 1.3f,  roofD - x1, roofT, 0.6f, carcass, solid: false);
         Box(p, "SinkUnitRoof_Left",  cx, roofY, (1.0f + z0) / 2f,  x1 - x0, roofT, z0 - 1.0f, carcass, solid: false);
+        Box(p, "SinkUnitRoof_Right", cx, roofY, (z1 + 1.6f) / 2f,  x1 - x0, roofT, 1.6f - z1, carcass, solid: false);
         Cyl(p, "SinkTrap",      cx, 0.62f, cz,  0.05f, 0.26f, Grey);
         Cyl(p, "SinkTrap_Pipe", (cx + 0.02f) / 2f, 0.5f, cz,  0.04f, cx - 0.02f, Grey, axis: 'x');
     }
@@ -279,7 +309,7 @@ public static partial class BlockoutBuilder
         Move("DrawerGap",      new Vector3(BedLeft - 0.001f, 0.175f, mid), null);
         Move("DrawerHandle_1", new Vector3(BedLeft - 0.005f, 0.25f, BedStart + 0.55f), null);
         Move("DrawerHandle_2", new Vector3(BedLeft - 0.005f, 0.25f, BedStart + 1.5f), null);
-        Move("Mattress",       new Vector3(BedCentre, 0.45f, mid),   new Vector3(MattressWidth, 0.2f, 2.0f));
+        Move("Mattress",       new Vector3(BedCentre, 0.45f, mid),   new Vector3(MattressWidth, 0.2f, BedLength - 0.05f));
         Transform pillow = FindIn(room, "Pillow");
         if (pillow != null) Move("Pillow", new Vector3(BedCentre, pillow.localPosition.y, pillow.localPosition.z), null);
         Move("Headboard",      new Vector3(BedCentre, 0.65f,  BathLength + 0.015f), new Vector3(frameW, 0.6f, 0.03f));

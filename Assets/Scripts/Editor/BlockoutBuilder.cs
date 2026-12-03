@@ -24,15 +24,30 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
 {
     // ---------- Key layout numbers (change one, then rebuild) ----------
     // Bathroom length along Z, from the entry wall to the OUTSIDE of its back wall.
-    // The bed's head is against that wall, so this also sets the gap between the bed and the window:
-    // 5.5 - 3.1 - 2.05 = 0.35 m, just enough for the suitcase (as in the photos).
-    const float BathLength = 3.1f;
-    const float BedLength  = 2.05f;
+    // The bed head (against the bathroom's back wall) lines up with the middle of the wardrobe's left
+    // door (wardrobe Z 2.8-3.8). The bed fills the rest up to the snug suitcase gap at the window:
+    // 5.5 - 3.05 - 2.1 = 0.35 m.
+    const float BathLength = 3.05f;
+    const float BedLength  = 2.1f;
     const float BedStart   = BathLength;              // bed head Z
     const float BedEnd     = BathLength + BedLength;  // bed foot Z
-    // Bathroom door opening in the corridor-side wall.
-    const float BathDoorStart = 0.575f;               // Z where the opening starts (centred on Z 1.0)
+    // Inside the bathroom, from the entry end: a short solid wall behind the toilet (pipes), then the
+    // toilet beside the tiled pipe box, the wall sink + mirror hugging the pipe box's side, open floor,
+    // and the square 1.0 x 1.0 shower in the far corner against the back wall (inside face BathLength - 0.1).
+    const float BathInnerStart = 0.15f;               // depth of the solid wall behind the toilet
+    // Bathroom door opening in the corridor-side wall: the wall from the entry corner ends at Z 0.575.
+    const float BathDoorStart = 0.575f;               // Z where the opening starts
     const float BathDoorEnd   = 1.425f;               // 0.85 m wide
+    const float BathDoorLeaf  = BathDoorEnd - BathDoorStart + 0.05f;   // 0.9 m: overlaps the opening 2.5 cm each side
+    const float BathDoorParked = BathDoorEnd - 0.025f + BathDoorLeaf / 2f;   // door's middle Z when open
+    // The shower: a square 1.0 x 1.0 with opening glass doors, in the far corner.
+    const float ShowerFront = BathLength - 0.1f - 1.0f;   // 1.95
+    // The wall sink (40 cm wide) and the 50 cm mirror above it, centred together, right beside the pipe box
+    // (which ends at BathInnerStart + 0.65), so the mirror just clears it.
+    const float BathSinkZ  = BathInnerStart + 0.65f + 0.26f;          // 1.06
+    const float TowelHookZ = (BathSinkZ + 0.25f + ShowerFront) / 2f;  // on the wall between the mirror and the shower
+    const float BathMatZ   = (BathDoorStart + BathDoorEnd) / 2f;      // just inside the doorway
+    const float BathLightZ = (BathInnerStart + BathLength - 0.1f) / 2f;
 
     [MenuItem("Bilbao/Build Block-out")]
     public static void Build()
@@ -156,32 +171,35 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
 
         // Cream tiles on the inside faces (thin panels so the outside stays white).
         Box(p, "Tiles_Outer",   2.695f, 1.125f, backInner / 2f,     0.01f, 2.25f, backInner, Tile, solid: false);
-        Box(p, "Tiles_Entry",   2.15f,  1.125f, 0.005f,             1.1f,  2.25f, 0.01f,     Tile, solid: false);
+        Box(p, "Tiles_Entry",   2.15f,  1.125f, BathInnerStart + 0.005f, 1.1f, 2.25f, 0.01f, Tile, solid: false);
+        // The solid wall behind the toilet (pipes), from the entry wall to where the bathroom starts.
+        Box(p, "Wall_BehindToilet", 2.15f, 1.125f, BathInnerStart / 2f,  1.1f, 2.25f, BathInnerStart, WallWhite);
         Box(p, "Tiles_Back",    2.15f,  1.125f, backInner - 0.005f, 1.1f,  2.25f, 0.01f,     Tile, solid: false);
-        Box(p, "Tiles_Front_A", 1.605f, 1.125f, BathDoorStart / 2f, 0.01f, 2.25f, BathDoorStart, Tile, solid: false);
+        Box(p, "Tiles_Front_A", 1.605f, 1.125f, (BathInnerStart + BathDoorStart) / 2f, 0.01f, 2.25f, BathDoorStart - BathInnerStart, Tile, solid: false);
         Box(p, "Tiles_Front_B", 1.605f, 1.125f, (BathDoorEnd + backInner) / 2f, 0.01f, 2.25f, backInner - BathDoorEnd, Tile, solid: false);
 
         // Sliding oak door, parked open beside the opening, toward the bed (photo 5).
-        Box(p, "SlidingDoor", 1.475f, 1.05f, BathDoorEnd + 0.45f,  0.04f, 2.1f, 0.9f, Oak);
+        Box(p, "SlidingDoor", 1.475f, 1.05f, BathDoorParked,  0.04f, 2.1f, BathDoorLeaf, Oak);
         // (The oak box rail the door slides on: see BuildPhotoDetails.)
-        Cyl(p, "DoorPull",    1.452f, 1.0f,  BathDoorEnd + 0.08f,  0.06f, 0.005f, Steel, axis: 'x');
+        Cyl(p, "DoorPull",    1.452f, 1.0f,  BathDoorParked - BathDoorLeaf / 2f + 0.08f,  0.06f, 0.005f, Steel, axis: 'x');
 
-        // Shower in the far corner against the back wall: tray 1.0 x 1.0, glass on two sides (photo 2).
-        float showerZ = backInner - 0.5f; // centre of the tray
-        Box(p, "ShowerTray",   2.2f,  0.04f, showerZ,  1.0f, 0.08f, 1.0f, WhiteGloss);
-        Glass(Box(p, "ShowerGlass_Front", 2.2f, 1.04f, showerZ - 0.5f,  1.0f, 1.9f, 0.01f, GlassMat));
-        Glass(Box(p, "ShowerGlass_Side",  1.7f, 1.04f, showerZ,         0.01f, 1.9f, 1.0f, GlassMat));
-        Box(p, "ShowerFrame_Front", 2.2f, 1.99f, showerZ - 0.5f,  1.0f, 0.03f, 0.03f, Steel, solid: false);
-        Box(p, "ShowerFrame_Side",  1.7f, 1.99f, showerZ,         0.03f, 0.03f, 1.0f, Steel, solid: false);
-        Box(p, "ShowerFrame_Post",  1.7f, 1.04f, showerZ - 0.5f,  0.03f, 1.9f, 0.03f, Steel, solid: false);
+        // Square shower (1.0 x 1.0) in the far corner against the back wall, glass on two sides (photo 2).
+        float showerLen = backInner - ShowerFront;
+        float showerZ = ShowerFront + showerLen / 2f; // centre of the tray
+        Box(p, "ShowerTray",   2.2f,  0.04f, showerZ,  1.0f, 0.08f, showerLen, WhiteGloss);
+        Glass(Box(p, "ShowerGlass_Front", 2.2f, 1.04f, ShowerFront,  1.0f, 1.9f, 0.01f, GlassMat));
+        Glass(Box(p, "ShowerGlass_Side",  1.7f, 1.04f, showerZ,      0.01f, 1.9f, showerLen, GlassMat));
+        Box(p, "ShowerFrame_Front", 2.2f, 1.99f, ShowerFront,  1.0f, 0.03f, 0.03f, Steel, solid: false);
+        Box(p, "ShowerFrame_Side",  1.7f, 1.99f, showerZ,      0.03f, 0.03f, showerLen, Steel, solid: false);
+        Box(p, "ShowerFrame_Post",  1.7f, 1.04f, ShowerFront,  0.03f, 1.9f, 0.03f, Steel, solid: false);
         Box(p, "ShowerRail",   2.675f, 1.3f,  showerZ,  0.02f, 1.0f, 0.02f, Steel, solid: false);
         Cyl(p, "ShowerHead",   2.62f,  1.85f, showerZ,  0.12f, 0.02f, Steel);
 
         // Wall-hung sink with mirror above, on the outer wall straight across from the door.
-        Box(p, "Sink",         2.5f,  0.8f,  1.0f,   0.4f,  0.15f, 0.4f,  WhiteGloss);
-        Cyl(p, "SinkPipe",     2.62f, 0.55f, 1.0f,   0.05f, 0.35f, Steel);
-        Box(p, "SinkTap",      2.66f, 0.92f, 1.0f,   0.06f, 0.08f, 0.03f, Steel, solid: false);
-        Box(p, "Mirror",       2.688f, 1.45f, 1.0f,  0.01f, 0.65f, 0.5f,  MirrorMat, solid: false); // memory spot
+        Box(p, "Sink",         2.5f,  0.8f,  BathSinkZ,   0.4f,  0.15f, 0.4f,  WhiteGloss);
+        Cyl(p, "SinkPipe",     2.62f, 0.55f, BathSinkZ,   0.05f, 0.35f, Steel);
+        Box(p, "SinkTap",      2.66f, 0.92f, BathSinkZ,   0.06f, 0.08f, 0.03f, Steel, solid: false);
+        Box(p, "Mirror",       2.688f, 1.45f, BathSinkZ,  0.01f, 0.65f, 0.5f,  MirrorMat, solid: false); // memory spot
 
         // (The toilet + its shelves, beside the tiled pipe box in the corner: BuildExtraWalls.)
     }
@@ -200,7 +218,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         Box(p, "Backsplash",   0.01f, 1.21f, 1.9f,   0.02f, 0.58f, 1.8f, Oak, solid: false);
 
         // Induction hob (wardrobe end). (The sink + tap at the entry end: BuildKitchenSink.)
-        Box(p, "Hob",          0.3f,  0.922f, 2.45f, 0.5f,  0.005f, 0.5f,  Black, solid: false);
+        Box(p, "Hob",          0.3f,  0.922f, HobCentre, 0.5f,  0.005f, 0.5f,  Black, solid: false);
 
         // Upper cabinets (Y 1.5-2.25): cabinet | Svan microwave with cabinet above | cabinet with Beko hood.
         Box(p, "Upper_Left",       0.175f, 1.875f, 1.3f,  0.35f, 0.75f, 0.6f, Oak);
@@ -218,9 +236,9 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         // Things on the counter (photo 6). The red pot is a planned memory object.
         // (The dish rack on its blue mat and the kettle: BuildDishRack / BuildKettle.)
         Cyl(p, "PaperTowel",   0.1f,  1.045f, 2.13f, 0.12f, 0.25f, WhiteGloss);
-        Cyl(p, "SteelPot",     0.3f,  0.98f,  2.33f, 0.18f, 0.12f, Steel);
-        Cyl(p, "RedPot",       0.3f,  0.99f,  2.58f, 0.2f,  0.13f, RedPaint, solid: true); // memory object
-        Cyl(p, "RedPotLid",    0.3f,  1.06f,  2.58f, 0.2f,  0.01f, Black);
+        Cyl(p, "SteelPot",     0.3f,  0.98f,  HobCentre - 0.12f, 0.18f, 0.12f, Steel);
+        Cyl(p, "RedPot",       0.3f,  0.99f,  HobCentre + 0.13f, 0.2f,  0.13f, RedPaint, solid: true); // memory object
+        Cyl(p, "RedPotLid",    0.3f,  1.06f,  HobCentre + 0.13f, 0.2f,  0.01f, Black);
     }
 
     // ======================================================================
@@ -291,7 +309,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         Box(p, "DrawerGap",    BedLeft - 0.001f, 0.175f, mid, 0.002f, 0.3f, 0.006f, Black, solid: false);
         Box(p, "DrawerHandle_1", BedLeft - 0.005f, 0.25f, BedStart + 0.55f, 0.015f, 0.015f, 0.15f, Black, solid: false);
         Box(p, "DrawerHandle_2", BedLeft - 0.005f, 0.25f, BedStart + 1.5f,  0.015f, 0.015f, 0.15f, Black, solid: false);
-        Box(p, "Mattress",     BedCentre, 0.45f, mid,               MattressWidth, 0.2f, 2.0f,  Bedding); // memory object
+        Box(p, "Mattress",     BedCentre, 0.45f, mid,               MattressWidth, 0.2f, BedLength - 0.05f,  Bedding); // memory object
         Box(p, "Pillow",       BedCentre, 0.6f,  BedStart + 0.25f,  0.6f, 0.1f, 0.35f, Bedding, solid: false);
 
         // Oak panel on the wall along the bed, up to the window wall (photo 1).
@@ -349,7 +367,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         AddLight(p, "Ceiling_Light_1", LightType.Point, 1.35f, 2.3f, 3.6f, warmWhite, 1.2f, 4f);
         AddLight(p, "Ceiling_Light_2", LightType.Point, 1.35f, 2.3f, 4.6f, warmWhite, 1.2f, 4f);
         AddLight(p, "Corridor_Light",  LightType.Point, 1.05f, 2.1f, 0.8f, warmWhite, 0.8f, 3f);
-        AddLight(p, "Bathroom_Light",  LightType.Point, 2.15f, 2.1f, BathLength / 2f, warmWhite, 0.9f, 3f);
+        AddLight(p, "Bathroom_Light",  LightType.Point, 2.15f, 2.1f, BathLightZ, warmWhite, 0.9f, 3f);
 
         for (int i = 0; i < 3; i++) // shine down onto the counter
             AddLight(p, "UnderCabinet_" + (i + 1), LightType.Spot, 0.28f, 1.47f, 1.35f + i * 0.55f, warm, 2f, 1.3f);
@@ -444,10 +462,10 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
 
         float wall = 1.5f; // corridor-side face of the bathroom wall
         //       name            z      top    length width  layer  material
-        Garment(p, "Tee_Black",    2.85f, 2.08f, 0.50f, 0.50f, 0.03f, blackTee);
-        Garment(p, "Top_Gingham",  2.78f, 1.92f, 0.72f, 0.60f, 0.05f, gingham);
-        Garment(p, "Tee_Brown",    2.72f, 1.76f, 0.52f, 0.62f, 0.07f, brownTee);
-        Garment(p, "Dress_Floral", 2.68f, 1.56f, 0.95f, 0.38f, 0.09f, floral);
+        Garment(p, "Tee_Black",    BathLength - 0.25f, 2.08f, 0.50f, 0.50f, 0.03f, blackTee);
+        Garment(p, "Top_Gingham",  BathLength - 0.32f, 1.92f, 0.72f, 0.60f, 0.05f, gingham);
+        Garment(p, "Tee_Brown",    BathLength - 0.38f, 1.76f, 0.52f, 0.62f, 0.07f, brownTee);
+        Garment(p, "Dress_Floral", BathLength - 0.42f, 1.56f, 0.95f, 0.38f, 0.09f, floral);
 
         void Garment(Transform parent, string name, float z, float top, float length, float width,
                      float layer, Material mat)
@@ -1217,17 +1235,17 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
 
         // ---------------- Bathroom (inside X 1.6-2.7) ----------------
         Transform b = Group(v, "Bathroom");
-        Box(b, "TowelHook",   2.68f, 1.62f, 1.45f, 0.03f, 0.02f, 0.02f, Steel, solid: false);
-        Cyl(b, "Sink_PinkBottle",   2.62f, 0.93f, 0.85f, 0.04f, 0.11f, Pink);
-        Cyl(b, "Sink_ToothbrushCup",2.62f, 0.92f, 0.93f, 0.06f, 0.09f, WhiteGloss);
-        Cyl(b, "Sink_Toothbrush",   2.62f, 0.99f, 0.93f, 0.012f, 0.14f, green);
-        Cyl(b, "Sink_YellowBottle", 2.62f, 0.94f, 1.12f, 0.045f, 0.12f, oil);
-        Cyl(b, "Sink_BlackBottle",  2.62f, 0.95f, 1.19f, 0.035f, 0.15f, Black);
-        Cyl(b, "Shower_Bottle1", 2.6f,  0.14f, 2.93f, 0.06f, 0.16f, WhiteGloss);
-        Cyl(b, "Shower_Bottle2", 2.6f,  0.14f, 2.85f, 0.06f, 0.16f, soap);
-        Cyl(b, "Shower_Bottle3", 2.52f, 0.13f, 2.93f, 0.05f, 0.14f, soy);
-        Cyl(b, "CeilingVent", 2.15f, 2.245f, 0.5f, 0.16f, 0.01f, Grey);
-        Box(b, "BathMat",     2.2f, 0.004f, 1.0f, 0.4f, 0.008f, 0.6f, rugMat, solid: false);
+        Box(b, "TowelHook",   2.68f, 1.62f, TowelHookZ, 0.03f, 0.02f, 0.02f, Steel, solid: false);
+        Cyl(b, "Sink_PinkBottle",   2.62f, 0.93f, BathSinkZ - 0.15f, 0.04f, 0.11f, Pink);
+        Cyl(b, "Sink_ToothbrushCup",2.62f, 0.92f, BathSinkZ - 0.07f, 0.06f, 0.09f, WhiteGloss);
+        Cyl(b, "Sink_Toothbrush",   2.62f, 0.99f, BathSinkZ - 0.07f, 0.012f, 0.14f, green);
+        Cyl(b, "Sink_YellowBottle", 2.62f, 0.94f, BathSinkZ + 0.12f, 0.045f, 0.12f, oil);
+        Cyl(b, "Sink_BlackBottle",  2.62f, 0.95f, BathSinkZ + 0.19f, 0.035f, 0.15f, Black);
+        Cyl(b, "Shower_Bottle1", 2.6f,  0.14f, BathLength - 0.17f, 0.06f, 0.16f, WhiteGloss);
+        Cyl(b, "Shower_Bottle2", 2.6f,  0.14f, BathLength - 0.25f, 0.06f, 0.16f, soap);
+        Cyl(b, "Shower_Bottle3", 2.52f, 0.13f, BathLength - 0.17f, 0.05f, 0.14f, soy);
+        Cyl(b, "CeilingVent", 2.15f, 2.245f, BathInnerStart + 0.5f, 0.16f, 0.01f, Grey);
+        Box(b, "BathMat",     2.2f, 0.004f, BathMatZ, 0.4f, 0.008f, 0.6f, rugMat, solid: false);
 
         // ---------------- Bed: the long open oak shelf on the wall above it, and my bag ----------------
         Transform s = Group(v, "BedShelf");
