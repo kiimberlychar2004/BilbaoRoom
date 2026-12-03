@@ -24,11 +24,11 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
 {
     // ---------- Key layout numbers (change one, then rebuild) ----------
     // Bathroom length along Z, from the entry wall to the OUTSIDE of its back wall.
-    // The bed head (against the bathroom's back wall) lines up with the middle of the wardrobe's left
-    // door (wardrobe Z 2.8-3.8). The bed fills the rest up to the snug suitcase gap at the window:
-    // 5.5 - 3.05 - 2.1 = 0.35 m.
-    const float BathLength = 3.05f;
-    const float BedLength  = 2.1f;
+    // The bed's headboard (against the bathroom's back wall) lines up with where the kitchenette ends and
+    // the wardrobe starts: Z 2.6 in the shortened room (BlockoutBuilder.Shorten.cs). The bed fills the rest
+    // up to the snug suitcase gap at the window wall: 5.03 - 2.6 - 0.35 = 2.08 m.
+    const float BathLength = 2.6f;
+    const float BedLength  = RoomLength - SuitcaseGap - BathLength;
     const float BedStart   = BathLength;              // bed head Z
     const float BedEnd     = BathLength + BedLength;  // bed foot Z
     // Inside the bathroom, from the entry end: a short solid wall behind the toilet (pipes), then the
@@ -43,9 +43,9 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
     // The shower: a square 1.0 x 1.0 with opening glass doors, in the far corner.
     const float ShowerFront = BathLength - 0.1f - 1.0f;   // 1.95
     // The wall sink (40 cm wide) and the 50 cm mirror above it, centred together, right beside the pipe box
-    // (which ends at BathInnerStart + 0.65), so the mirror just clears it.
-    const float BathSinkZ  = BathInnerStart + 0.65f + 0.26f;          // 1.06
-    const float TowelHookZ = (BathSinkZ + 0.25f + ShowerFront) / 2f;  // on the wall between the mirror and the shower
+    // (which ends at BathInnerStart + 0.65), so the mirror just clears it. The shower is in the far corner.
+    const float BathSinkZ  = 1.05f;
+    const float TowelHookZ = BathInnerStart + 0.665f;                 // on the pipe box's side, by the mirror
     const float BathMatZ   = (BathDoorStart + BathDoorEnd) / 2f;      // just inside the doorway
     const float BathLightZ = (BathInnerStart + BathLength - 0.1f) / 2f;
 
@@ -87,6 +87,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         BuildWallsAndProps(r);     // extra wall bits, sink, dish rack, kettle (BlockoutBuilder.WallsAndProps.cs)
         BuildMemoryCameras(r);
         WidenRoom(r);              // a bit wider than real life, for a comfier corridor (BlockoutBuilder.Widen.cs)
+        ShortenRoom(r);            // shorter wall block by the kitchen + no gap at the desk end (BlockoutBuilder.Shorten.cs)
         AimSunThroughWindow();
 
         Selection.activeGameObject = room;
@@ -284,7 +285,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         Cyl(p, "WaterBottle",  0.1f,   0.86f,  4.15f, 0.08f, 0.22f, RedPaint);
 
         // Bin in the gap between desk and window.
-        Cyl(p, "Bin",          0.2f, 0.175f, 5.35f,  0.25f, 0.35f, Grey, solid: true);
+        Cyl(p, "Bin",          0.25f, 0.175f, BinUnderDeskZ, 0.25f, 0.35f, Grey, solid: true);   // under the desk, wardrobe end
 
         // Chair facing the desk, pushed in (seat under the desktop, back just clear of its edge),
         // pink blanket over the back (photo 4). ChairPushIn = how far it moved in from where it used to stand.
@@ -1235,7 +1236,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
 
         // ---------------- Bathroom (inside X 1.6-2.7) ----------------
         Transform b = Group(v, "Bathroom");
-        Box(b, "TowelHook",   2.68f, 1.62f, TowelHookZ, 0.03f, 0.02f, 0.02f, Steel, solid: false);
+        Box(b, "TowelHook",   2.525f, 1.62f, TowelHookZ, 0.02f, 0.02f, 0.03f, Steel, solid: false);
         Cyl(b, "Sink_PinkBottle",   2.62f, 0.93f, BathSinkZ - 0.15f, 0.04f, 0.11f, Pink);
         Cyl(b, "Sink_ToothbrushCup",2.62f, 0.92f, BathSinkZ - 0.07f, 0.06f, 0.09f, WhiteGloss);
         Cyl(b, "Sink_Toothbrush",   2.62f, 0.99f, BathSinkZ - 0.07f, 0.012f, 0.14f, green);

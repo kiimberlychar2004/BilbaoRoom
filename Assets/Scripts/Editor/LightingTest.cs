@@ -204,7 +204,7 @@ public static class LightingTest
         float[] xs = { 0.2f, 0.65f, 1.05f, 1.4f, 1.6f, 1.75f + w, 2.15f + w, 2.55f + w };
         foreach (float y in new[] { 0.15f, 0.6f, 1.1f, 1.7f, 2.2f })
             foreach (float x in xs)
-                for (float z = 0.2f; z <= 5.35f; z += 0.45f)
+                for (float z = 0.2f; z <= BlockoutBuilder.RoomLength - 0.15f; z += 0.45f)
                     probes.Add(new Vector3(x, y, z));
         go.AddComponent<LightProbeGroup>().probePositions = probes.ToArray();
     }
@@ -213,10 +213,10 @@ public static class LightingTest
     {
         GameObject go = new GameObject("RoomReflections");
         go.transform.SetParent(parent, false);
-        go.transform.position = new Vector3(BlockoutBuilder.RoomWidth / 2f, 1.3f, 2.75f);
+        go.transform.position = new Vector3(BlockoutBuilder.RoomWidth / 2f, 1.3f, BlockoutBuilder.RoomLength / 2f);
         ReflectionProbe probe = go.AddComponent<ReflectionProbe>();
         probe.mode = ReflectionProbeMode.Baked;
-        probe.size = new Vector3(BlockoutBuilder.RoomWidth, 2.5f, 5.5f);
+        probe.size = new Vector3(BlockoutBuilder.RoomWidth, 2.5f, BlockoutBuilder.RoomLength);
         probe.boxProjection = true; // reflections line up with the room's walls
         probe.resolution = 256;
     }

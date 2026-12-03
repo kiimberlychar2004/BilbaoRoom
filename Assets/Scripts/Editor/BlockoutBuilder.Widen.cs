@@ -87,7 +87,9 @@ public static partial class BlockoutBuilder
     static void KeepWide(Transform room, string group)
     {
         Transform g = FindIn(room, group);
-        if (g == null || !IsWidened(room)) return;
+        if (g == null) return;
+        if (IsShortened(room)) Shorten(g);   // (BlockoutBuilder.Shorten.cs) - Z only, so the order doesn't matter
+        if (!IsWidened(room)) return;
         Widen(g);
         // Door handles made at the real door position follow the centred door.
         if (DoorIsCentred(room))

@@ -26,7 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Strength: 1.2
-    - _WindowZ: 5.55
+    - _WindowZ: 5.0800004
     m_Colors:
     - _Color: {r: 1, g: 0.85, b: 0.70000005, a: 1}
     - _Mullion: {r: 1.45, g: 0.04, b: 0, a: 0}

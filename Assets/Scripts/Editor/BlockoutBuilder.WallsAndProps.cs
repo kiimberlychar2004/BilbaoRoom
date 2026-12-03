@@ -95,7 +95,7 @@ public static partial class BlockoutBuilder
             Transform t = FindIn(room, name);
             if (t == null) return;
             Undo.RecordObject(t, "Add Walls + Kitchen Props");
-            t.position = new Vector3(t.position.x, t.position.y, z);
+            t.position = new Vector3(t.position.x, t.position.y, KitchenZ(room, z));
         }
     }
 
@@ -342,6 +342,7 @@ public static partial class BlockoutBuilder
             Transform t = FindIn(room, name);
             if (t == null) return;
             Undo.RecordObject(t, "Fit Bed And Box");
+            if (position.x < SideSplit) position.z = KitchenZ(room, position.z);   // kitchen side: shorter room
             if (wide) position.x += MoveHalf.Contains(name) ? ExtraWidth / 2f : position.x >= SideSplit ? ExtraWidth : 0f;
             t.localPosition = position;
             if (size.HasValue) t.localScale = size.Value;

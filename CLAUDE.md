@@ -30,7 +30,7 @@ Right wall: bathroom (by entry) → bed (toward window).
 
 | Item | Size (W × D × H, m) | Notes |
 |---|---|---|
-| Bed | mattress 1.13 × 2.05; frame 1.18 × 2.1 × 0.5 | Drawers underneath. Frame flush with the bathroom wall corner (was 90×200 + 0.95 frame). |
+| Bed | mattress 1.13 × 2.03; frame 1.18 × 2.08 × 0.5 | Drawers underneath. Frame flush with the bathroom wall corner (was 90×200 + 0.95 frame). |
 | Desk | 1.4 long × 0.5 deep × **0.75** high | Sketch said 0.9 high — use 0.75. Drawer unit at one end. |
 | Shelves above desk | 1.4 long × 0.3 deep | Two shelves, ~0.8 m above desk; cork board between. |
 | Wardrobe | 1.0 × 0.6 × 2.2 | Two doors. |
@@ -41,8 +41,9 @@ Right wall: bathroom (by entry) → bed (toward window).
 | Window | spans most of the wall × ~1.3 tall, sill ~0.9 | Roller blind. View: trees + orange apartment tower. |
 
 **Decided layout** (origin at entry corner on kitchen side; X across 0→2.7, Z toward window 0→5.5):
+- **Shortened to match the photos:** the game room is **5.03 m** long, not 5.5. The kitchen-side numbers in the builder are still the sketch ones; after building, `BlockoutBuilder.Shorten.cs` shortens the wall block beside the kitchenette (Z 0–1.0 → 0–0.8), moving kitchenette, wardrobe and desk 0.2 toward the entry, and cuts the desk-to-window gap from 0.3 to 0.03 (bin now under the desk), so the window wall sits at Z 5.03 (`RoomLength`, menu Bilbao → Shorten Room). The bathroom/bed-side numbers are the real ones: bed Z 2.6–4.68 (2.08 m, headboard lined up with the kitchenette/wardrobe edge), 0.35 gap to the window.
 - **Widened for comfort:** the game room is **2.9 m** wide, not 2.7. All numbers here (and in the builder code) are the real 2.7 m ones; after building, `BlockoutBuilder.Widen.cs` moves the whole bathroom/bed side +0.2 in X and stretches the full-width pieces, so the corridor is 1.1 m (`ExtraWidth`, menu Bilbao → Widen Room). The front door moves +0.1 so it stays centred in the corridor (opening X 0.7–1.6).
-- Kitchen = **1.8 m**. Bathroom = **1.2 wide × 3.05 long** (bed head lines up with the middle of the wardrobe's left door, Z 3.05; the suitcase just fits between bed foot and window). Corridor from entry = 0.9 m.
+- Kitchen = **1.8 m**. Bathroom = **1.2 wide × 2.6 long** (doorway starts Z 0.575; the bed headboard against its back wall lines up with the kitchenette/wardrobe edge; the suitcase just fits between bed foot and window). Corridor from entry = 0.9 m.
 - Kitchen-side wall from entry: entry nook 1.0 (coat hook, thermostat) → kitchen 1.8 → wardrobe 1.0 → desk 1.4 (right against wardrobe) → 0.3 gap (bin) = 5.5.
 - Bed head against the bathroom's outer wall; only ~0.35 m between bed foot and window wall — the suitcase fits snugly there.
 - The desk is intentionally left out of my perspective sketch; positions below are the source of truth.
@@ -55,13 +56,13 @@ Right wall: bathroom (by entry) → bed (toward window).
 | Wardrobe | 0.3, 1.1, 3.3 | 0.6, 2.2, 1.0 |
 | Desk (block-out) | 0.25, 0.375, 4.5 | 0.5, 0.75, 1.4 |
 | Shelf 1 / Shelf 2 | 0.15, 1.55 / 1.9, 4.5 | 0.3, 0.03, 1.4 |
-| Bathroom outer box | 2.1, 1.125, 1.525 | 1.2, 2.25, 3.05 |
-| Bed | 2.09, 0.275, 4.1 | 1.18, 0.55, 2.1 |
+| Bathroom outer box | 2.1, 1.125, 1.3 | 1.2, 2.25, 2.6 |
+| Bed | 2.09, 0.275, 3.64 | 1.18, 0.55, 2.08 |
 
 Openings: entry door on Z=0 wall, X 0.6–1.5, 2.1 tall. Bathroom door on the bathroom's X=1.5 face, 0.85 wide × 2.1 tall, Z 0.575–1.425, facing the sink/mirror. Sliding leaf (0.9) parks open on the corridor side toward the bed (Z 1.4–2.3). Inside the bathroom a 15 cm solid wall sits behind the toilet (Z 0–0.15, `BathInnerStart`); the toilet, pipe box and shelves stand against it.
-Lowered ceiling (bulkhead), bottom at **2.25 m**, over the entry + kitchen (X 0–1.5, Z 0–2.8) and the bathroom (X 1.5–2.7, Z 0–3.05); upper cabinets, wardrobe and shelf box top out at 2.25. AC grille on the bulkhead face above the bed-head wall.
+Lowered ceiling (bulkhead), bottom at **2.25 m**, over the entry + kitchen (X 0–1.5, Z 0–2.8) and the bathroom (X 1.5–2.7, Z 0–2.6); upper cabinets, wardrobe and shelf box top out at 2.25. AC grille on the bulkhead face above the bed-head wall.
 The corner between the front door and the kitchen is a solid wall block: X 0–0.6, Z 0–1.0, full height (no nook; oak panel on its kitchen side; coat hook + jacket and the mop on its corridor face). Tiled pipe box in the bathroom corner between toilet and sink: X 2.35–2.7, Z 0–0.65; toilet + its two shelves sit beside it (X ~2.0). These, plus the recessed sink, dish rack and kettle, are in `BlockoutBuilder.WallsAndProps.cs` (menu Bilbao → Add Walls + Kitchen Props).
-Bed runs Z 3.05–5.15 (head against the bathroom wall); frame + headboard span X 1.5–2.68 (flush with the bathroom wall corner), mattress fills it. Cardboard box sits on top of the wardrobe. Bathroom inside: toilet on the entry wall, sink + mirror opposite the door (sink + mirror centred Z 1.06, right beside the pipe box), square 1.0 × 1.0 shower with opening glass doors in the far corner (Z 1.95–2.95). Bathroom length is the `BathLength` constant in the builder; menu Bilbao → Fit Bathroom + Bed applies changes to it (and `BedLength`, door sizes) to the existing scene. Block-out geometry is generated by `Assets/Scripts/Editor/BlockoutBuilder.cs` (menu Bilbao → Build Block-out); colours live in `Assets/Materials/Room/` and are not overwritten on rebuild. Window on Z=5.5 wall, X 0.3–2.4, Y 0.9–2.2.
+Bed runs Z 2.6–4.68 (head against the bathroom wall); frame + headboard span X 1.5–2.68 (flush with the bathroom wall corner), mattress fills it. Cardboard box sits on top of the wardrobe. Bathroom inside: toilet on the entry wall, sink + mirror opposite the door (sink + mirror centred Z 1.05, beside the pipe box), square 1.0 × 1.0 shower with opening glass doors in the far corner (Z 1.5–2.5), against the back wall. Bathroom length is the `BathLength` constant in the builder; menu Bilbao → Fit Bathroom + Bed applies changes to it (and `BedLength`, door sizes) to the existing scene. Block-out geometry is generated by `Assets/Scripts/Editor/BlockoutBuilder.cs` (menu Bilbao → Build Block-out); colours live in `Assets/Materials/Room/` and are not overwritten on rebuild. Window on Z=5.5 wall, X 0.3–2.4, Y 0.9–2.2.
 
 ## Look & feel
 - Materials from photo crops: light oak (furniture, doors), black speckled granite (counter), cork board, cream bathroom tiles, wood-look floor, white walls.

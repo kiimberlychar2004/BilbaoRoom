@@ -55,10 +55,18 @@ public static partial class BlockoutBuilder
         SpanZ(room, "Bulkhead_Bath",  0f, BathLength);
         SpanZ(room, "DoorRail_Oak",   0f, BathLength);
         SpanZ(room, "Tiles_Outer",    0f, BathLength - 0.1f);
-        SpanZ(room, "WallPanel",      BedStart, 5.5f);
+        SpanZ(room, "WallPanel",      BedStart, IsShortened(room) ? RoomLength : SketchLength);
         Transform lamp = FindIn(room, "Bathroom_Light");
         if (lamp != null) { Undo.RecordObject(lamp, "Fit Bathroom + Bed"); lamp.position = new Vector3(lamp.position.x, lamp.position.y, BathLightZ); }
         FitToiletEnd(room);
+        // Towel hook: on the pipe box's side face, next to the mirror.
+        Transform hook = FindIn(room, "TowelHook"), shaft = FindIn(room, "Wall_BathShaft");
+        if (hook != null && shaft != null)
+        {
+            Undo.RecordObject(hook, "Fit Bathroom + Bed");
+            hook.position = new Vector3(shaft.position.x, 1.62f, TowelHookZ);
+            hook.localScale = new Vector3(0.02f, 0.02f, 0.03f);
+        }
 
         // 3. The doorway, and the sink wall facing it.
         foreach (var (name, z) in SinkWall)
@@ -92,7 +100,7 @@ public static partial class BlockoutBuilder
     {
         ("Sink", BathSinkZ), ("SinkPipe", BathSinkZ), ("SinkTap", BathSinkZ), ("Mirror", BathSinkZ), ("BathMat", BathMatZ),
         ("Sink_PinkBottle", BathSinkZ - 0.15f), ("Sink_ToothbrushCup", BathSinkZ - 0.07f), ("Sink_Toothbrush", BathSinkZ - 0.07f),
-        ("Sink_YellowBottle", BathSinkZ + 0.12f), ("Sink_BlackBottle", BathSinkZ + 0.19f), ("TowelHook", TowelHookZ),
+        ("Sink_YellowBottle", BathSinkZ + 0.12f), ("Sink_BlackBottle", BathSinkZ + 0.19f),
     };
 
     // The sliding door: its width, where it parks open, its pulls near the leading edge, how far E slides it.
