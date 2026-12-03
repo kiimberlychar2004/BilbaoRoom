@@ -71,6 +71,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         BuildOpenables(r);
         BuildWallsAndProps(r);     // extra wall bits, sink, dish rack, kettle (BlockoutBuilder.WallsAndProps.cs)
         BuildMemoryCameras(r);
+        WidenRoom(r);              // a bit wider than real life, for a comfier corridor (BlockoutBuilder.Widen.cs)
         AimSunThroughWindow();
 
         Selection.activeGameObject = room;
@@ -267,14 +268,16 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         // Bin in the gap between desk and window.
         Cyl(p, "Bin",          0.2f, 0.175f, 5.35f,  0.25f, 0.35f, Grey, solid: true);
 
-        // Chair facing the desk, pink blanket over the back (photo 4).
-        Box(p, "ChairSeat",    0.8f, 0.45f, 4.5f,  0.42f, 0.03f, 0.42f, Oak);
-        Box(p, "ChairBack",    1.0f, 0.72f, 4.5f,  0.03f, 0.3f,  0.4f,  Oak);
-        float[] legX = { 0.61f, 0.99f }, legZ = { 4.31f, 4.69f };
+        // Chair facing the desk, pushed in (seat under the desktop, back just clear of its edge),
+        // pink blanket over the back (photo 4). ChairPushIn = how far it moved in from where it used to stand.
+        float cx = -ChairPushIn;
+        Box(p, "ChairSeat",    0.8f + cx, 0.45f, 4.5f,  0.42f, 0.03f, 0.42f, Oak);
+        Box(p, "ChairBack",    1.0f + cx, 0.72f, 4.5f,  0.03f, 0.3f,  0.4f,  Oak);
+        float[] legX = { 0.61f + cx, 0.99f + cx }, legZ = { 4.31f, 4.69f };
         foreach (float lx in legX)
             foreach (float lz in legZ)
                 Box(p, "ChairLeg", lx, 0.22f, lz, 0.02f, 0.44f, 0.02f, Black, solid: false);
-        Box(p, "PinkBlanket",  1.02f, 0.68f, 4.5f,  0.07f, 0.5f, 0.46f, Pink, solid: false);
+        Box(p, "PinkBlanket",  1.02f + cx, 0.68f, 4.5f,  0.07f, 0.5f, 0.46f, Pink, solid: false);
     }
 
     // ======================================================================
@@ -303,10 +306,11 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         Box(p, "Cubby_Side1",  2.55f, 1.75f, cz - 0.14f,  0.3f,  0.3f,  0.02f, Oak, solid: false);
         Box(p, "Cubby_Side2",  2.55f, 1.75f, cz + 0.14f,  0.3f,  0.3f,  0.02f, Oak, solid: false);
 
-        // Suitcase standing in the snug gap between the bed foot and the window wall.
-        Box(p, "Suitcase",     2.2f,  0.325f, (BedEnd + 5.5f) / 2f,  0.42f, 0.65f, 0.25f, Black); // memory object
-        // Bags on the floor beside the bed, near the window (photo 5); flip-flops by the bed.
-        Box(p, "Backpack",     1.35f, 0.225f, 4.95f,  0.2f,  0.45f, 0.3f,  Black);
+        // Both suitcases squeezed into the snug gap between the bed foot and the window wall, side by side,
+        // so the walkway stays clear (shaped + textured by Detail Props: BlockoutBuilder.Props.cs).
+        Box(p, "Suitcase",      BedRight - 0.24f, 0.325f, 5.5f - 0.137f,  0.42f, 0.65f, 0.25f, Black); // memory object
+        Box(p, "CabinSuitcase", BedRight - 0.67f, 0.275f, 5.5f - 0.122f,  0.36f, 0.55f, 0.22f, Black);
+        // Flip-flops by the bed.
         Box(p, "FlipFlop_L",   1.3f,  0.01f,  BedStart + 0.5f,   0.1f, 0.02f, 0.26f, Brown, solid: false);
         Box(p, "FlipFlop_R",   1.41f, 0.01f,  BedStart + 0.53f,  0.1f, 0.02f, 0.26f, Brown, solid: false);
     }
@@ -386,6 +390,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         materialCache.Clear();
         Undo.SetCurrentGroupName("Add Details From Photo 7");
         BuildPhotoDetails(room.transform);
+        KeepWide(room.transform, "PhotoDetails");
         // Give the new oak pieces real-size wood grain like the rest of the room (also saves the scene).
         PhotoTextures.Apply();
         Debug.Log("Added the details from photo 7.");
@@ -1157,6 +1162,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         materialCache.Clear();
         Undo.SetCurrentGroupName("Add Details From Vlog");
         BuildVlogDetails(room.transform);
+        KeepWide(room.transform, "VlogDetails");
         PhotoTextures.Apply();   // real-size wood grain on the new oak pieces (also saves the scene)
         Debug.Log("Added the details from the vlog photos.");
     }
@@ -1212,7 +1218,6 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         // ---------------- Bathroom (inside X 1.6-2.7) ----------------
         Transform b = Group(v, "Bathroom");
         Box(b, "TowelHook",   2.68f, 1.62f, 1.45f, 0.03f, 0.02f, 0.02f, Steel, solid: false);
-        Box(b, "PinkTowel",   2.675f, 1.25f, 1.45f, 0.03f, 0.7f, 0.28f, Pink, solid: false);
         Cyl(b, "Sink_PinkBottle",   2.62f, 0.93f, 0.85f, 0.04f, 0.11f, Pink);
         Cyl(b, "Sink_ToothbrushCup",2.62f, 0.92f, 0.93f, 0.06f, 0.09f, WhiteGloss);
         Cyl(b, "Sink_Toothbrush",   2.62f, 0.99f, 0.93f, 0.012f, 0.14f, green);
@@ -1232,7 +1237,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         Box(s, "Shelf_Bottom", 2.575f, 1.61f, sz, 0.25f, 0.02f, sw, Oak, solid: false);
         Box(s, "Shelf_Left",   2.575f, 1.75f, sz - sw / 2f + 0.01f, 0.25f, 0.3f, 0.02f, Oak, solid: false);
         Box(s, "Shelf_Right",  2.575f, 1.75f, sz + sw / 2f - 0.01f, 0.25f, 0.3f, 0.02f, Oak, solid: false);
-        Box(v, "GreenBag", 2.4f, 0.66f, 4.95f, 0.3f, 0.22f, 0.4f, olive, solid: false);
+        // (my green hoodie on the bed: Detail Props, BlockoutBuilder.Props.cs)
 
         // ---------------- Desk (top at Y 0.75) ----------------
         Transform d = Group(v, "Desk");

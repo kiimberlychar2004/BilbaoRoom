@@ -41,6 +41,7 @@ Right wall: bathroom (by entry) → bed (toward window).
 | Window | spans most of the wall × ~1.3 tall, sill ~0.9 | Roller blind. View: trees + orange apartment tower. |
 
 **Decided layout** (origin at entry corner on kitchen side; X across 0→2.7, Z toward window 0→5.5):
+- **Widened for comfort:** the game room is **2.9 m** wide, not 2.7. All numbers here (and in the builder code) are the real 2.7 m ones; after building, `BlockoutBuilder.Widen.cs` moves the whole bathroom/bed side +0.2 in X and stretches the full-width pieces, so the corridor is 1.1 m (`ExtraWidth`, menu Bilbao → Widen Room). The front door moves +0.1 so it stays centred in the corridor (opening X 0.7–1.6).
 - Kitchen = **1.8 m**. Bathroom = **1.2 wide × 3.1 long** (corrected from photos: the suitcase just fits between bed foot and window). Corridor from entry = 0.9 m.
 - Kitchen-side wall from entry: entry nook 1.0 (coat hook, thermostat) → kitchen 1.8 → wardrobe 1.0 → desk 1.4 (right against wardrobe) → 0.3 gap (bin) = 5.5.
 - Bed head against the bathroom's outer wall; only ~0.35 m between bed foot and window wall — the suitcase fits snugly there.

@@ -29,9 +29,23 @@ public static class LightingTest
     const string VolumeProfilePath    = "Assets/Settings/BilbaoGoldenHour_PostFX.asset";
 
     // ---------- The look (tweak these and run the menu again) ----------
-    static readonly Vector3 SunAngle  = new Vector3(16f, 205f, 0f);       // 16 deg above horizon, from the window side, slightly toward the desk
-    static readonly Color   SunColour = new Color(1f, 0.66f, 0.38f);      // golden
-    const float SunIntensity = 2.6f;
+    // Sun: 28 deg above the horizon, coming almost straight in through the window. At this height it
+    // lays a bright patch (with the window frame's cross shadow) across the floor and the bed. Lower
+    // than ~20 deg it misses the floor and only hits the wall above the desk.
+    static readonly Vector3 SunAngle  = new Vector3(28f, 192f, 0f);
+    static readonly Color   SunColour = new Color(1f, 0.80f, 0.60f);      // warm, but not orange
+    const float SunIntensity = 3.2f;
+    // Brightness (the room was far too dark with only the low sun):
+    const bool  RoomLightsOn       = true;   // ceiling, corridor and bathroom lights on, as on a real evening
+    const float RoomLightIntensity = 1.3f;   // those lights' strength
+    const float RoomLightSpread    = 150f;   // they shine downward in this wide cone (degrees), not up onto the ceiling
+    const float Exposure           = 0.6f;   // overall brightness after the bake (0 = none; +1 = twice as bright)
+    const float BounceLight        = 2.0f;   // how much light bounces off walls into the shadows (1 = physically correct)
+    const float AmbientIntensity   = 1.5f;   // soft sky light coming in
+    const float CornerShadows      = 0.5f;   // ambient occlusion in corners (0 = none, 1 = strong)
+    const float Warmth             = 4f;     // colour temperature of the whole picture (0 = neutral, 15+ = orange)
+    const float BloomStrength      = 0.3f;   // glow around the brightest bits
+    const float VignetteStrength   = 0.18f;  // darker screen edges
 
     [MenuItem("Bilbao/Lighting Test: Golden Hour")]
     public static void Run()
@@ -99,13 +113,23 @@ public static class LightingTest
             }
             else if (light.name.StartsWith("Ceiling_Light") || light.name == "Corridor_Light" || light.name == "Bathroom_Light")
             {
-                // Daytime: room lights off.
-                light.gameObject.SetActive(false);
+                // Room lights: on and baked (warm, soft shadows, free at runtime), or off for a pure-daylight look.
+                // They hang just under the ceiling, so as round "bulbs" they burnt a white hot spot onto it.
+                // Real ceiling lights shine down: make them wide downward cones instead.
+                light.gameObject.SetActive(RoomLightsOn);
+                light.type = LightType.Spot;
+                light.transform.rotation = Quaternion.Euler(90f, 0f, 0f);   // pointing at the floor
+                light.spotAngle = RoomLightSpread;
+                light.innerSpotAngle = RoomLightSpread * 0.5f;
+                light.intensity = RoomLightIntensity;
+                light.shadows = LightShadows.Soft;
+                light.shadowRadius = 0.15f;
+                light.lightmapBakeType = LightmapBakeType.Baked;
             }
         }
 
         RenderSettings.ambientMode = AmbientMode.Skybox; // soft sky light also comes in through the window
-        RenderSettings.ambientIntensity = 1f;
+        RenderSettings.ambientIntensity = AmbientIntensity;
     }
 
     // Glass and the sky placeholder would block the sun in the bake, so they don't take part in it.
@@ -145,8 +169,12 @@ public static class LightingTest
         GameObject go = new GameObject("RoomLightProbes");
         go.transform.SetParent(parent, false);
         var probes = new System.Collections.Generic.List<Vector3>();
+        // Across the room: kitchen side and corridor, then the bathroom / bed side, which sits ExtraWidth
+        // further over in the widened room (BlockoutBuilder.Widen.cs). Misses the bathroom's corridor wall.
+        float w = BlockoutBuilder.ExtraWidth;
+        float[] xs = { 0.2f, 0.65f, 1.05f, 1.4f, 1.6f, 1.75f + w, 2.15f + w, 2.55f + w };
         foreach (float y in new[] { 0.15f, 0.6f, 1.1f, 1.7f, 2.2f })
-            foreach (float x in new[] { 0.2f, 0.65f, 1.05f, 1.4f, 1.75f, 2.15f, 2.55f })   // misses the bathroom wall at X 1.5-1.6
+            foreach (float x in xs)
                 for (float z = 0.2f; z <= 5.35f; z += 0.45f)
                     probes.Add(new Vector3(x, y, z));
         go.AddComponent<LightProbeGroup>().probePositions = probes.ToArray();
@@ -156,10 +184,10 @@ public static class LightingTest
     {
         GameObject go = new GameObject("RoomReflections");
         go.transform.SetParent(parent, false);
-        go.transform.position = new Vector3(1.35f, 1.3f, 2.75f);
+        go.transform.position = new Vector3(BlockoutBuilder.RoomWidth / 2f, 1.3f, 2.75f);
         ReflectionProbe probe = go.AddComponent<ReflectionProbe>();
         probe.mode = ReflectionProbeMode.Baked;
-        probe.size = new Vector3(2.7f, 2.5f, 5.5f);
+        probe.size = new Vector3(BlockoutBuilder.RoomWidth, 2.5f, 5.5f);
         probe.boxProjection = true; // reflections line up with the room's walls
         probe.resolution = 256;
     }
@@ -174,30 +202,39 @@ public static class LightingTest
             AssetDatabase.CreateAsset(profile, VolumeProfilePath);
 
             var tonemap = profile.Add<Tonemapping>(true);
-            tonemap.mode.value = TonemappingMode.ACES;          // filmic: soft highlights, rich darks
+            tonemap.mode.value = TonemappingMode.Neutral;       // soft highlights without crushing the darks
 
             var white = profile.Add<WhiteBalance>(true);
-            white.temperature.value = 12f;                      // a touch warmer
+            white.temperature.value = Warmth;
 
             var colour = profile.Add<ColorAdjustments>(true);
-            colour.postExposure.value = 0.35f;                  // ACES darkens a bit; lift it back
-            colour.contrast.value = 12f;
-            colour.saturation.value = -8f;                      // slightly muted, cinematic
+            colour.postExposure.value = Exposure;               // ACES darkens a bit; lift it back
+            colour.contrast.value = 0f;
+            colour.saturation.value = 0f;
 
             var bloom = profile.Add<Bloom>(true);
             bloom.threshold.value = 1f;                         // only the brightest bits glow (the window)
-            bloom.intensity.value = 0.6f;
+            bloom.intensity.value = BloomStrength;
             bloom.scatter.value = 0.7f;
 
             var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.value = 0.28f;                   // darker edges draw the eye inward
+            vignette.intensity.value = VignetteStrength;        // darker edges draw the eye inward
             vignette.smoothness.value = 0.5f;
 
             // Store the effect settings inside the profile file.
             foreach (VolumeComponent component in profile.components)
                 AssetDatabase.AddObjectToAsset(component, profile);
-            AssetDatabase.SaveAssets();
         }
+        // The brightness numbers at the top win, even on a profile made by an earlier run.
+        if (profile.TryGet(out ColorAdjustments adjust)) { adjust.postExposure.overrideState = true; adjust.postExposure.value = Exposure; EditorUtility.SetDirty(adjust); }
+        // Brighter, clearer look: Neutral tonemapping (ACES crushed the corners to near black), no extra contrast.
+        if (profile.TryGet(out Tonemapping tone))        { tone.mode.overrideState = true; tone.mode.value = TonemappingMode.Neutral; EditorUtility.SetDirty(tone); }
+        if (profile.TryGet(out WhiteBalance wb))         { wb.temperature.overrideState = true; wb.temperature.value = Warmth; EditorUtility.SetDirty(wb); }
+        if (profile.TryGet(out ColorAdjustments ca))     { ca.contrast.overrideState = true; ca.contrast.value = 0f; ca.saturation.overrideState = true; ca.saturation.value = 0f; EditorUtility.SetDirty(ca); }
+        if (profile.TryGet(out Bloom glow))              { glow.intensity.overrideState = true; glow.intensity.value = BloomStrength; EditorUtility.SetDirty(glow); }
+        if (profile.TryGet(out Vignette vig))            { vig.intensity.overrideState = true; vig.intensity.value = VignetteStrength; EditorUtility.SetDirty(vig); }
+        EditorUtility.SetDirty(profile);
+        AssetDatabase.SaveAssets();
 
         GameObject go = new GameObject("ColourGrade");
         go.transform.SetParent(parent, false);
@@ -236,11 +273,11 @@ public static class LightingTest
         settings.indirectSampleCount = 256;
         settings.environmentSampleCount = 256;
         settings.maxBounces = 4;              // light bounces around the room up to 4 times
-        settings.indirectScale = 1.2f;        // a little extra bounce light, for warmth
+        settings.indirectScale = BounceLight; // extra bounce light, for warmth and so shadows aren't black
         settings.ao = true;                   // soft darkening where surfaces meet
-        settings.aoMaxDistance = 0.4f;
-        settings.aoExponentIndirect = 1.2f;   // a little stronger in the corners
-        settings.aoExponentDirect = 0.3f;
+        settings.aoMaxDistance = 0.25f;       // only right where surfaces meet
+        settings.aoExponentIndirect = CornerShadows;
+        settings.aoExponentDirect = 0f;       // never darken the sunlit patch
         settings.lightmapCompression = LightmapCompression.NormalQuality;
         EditorUtility.SetDirty(settings);
 

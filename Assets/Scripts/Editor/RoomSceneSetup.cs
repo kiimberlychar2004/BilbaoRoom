@@ -18,7 +18,7 @@ public static class RoomSceneSetup
         "Assets/Starter Assets/Runtime/FirstPersonController/Prefabs/NestedParent_Unpack.prefab";
 
     // Where the player starts: middle of the corridor, just inside the entry door.
-    static readonly Vector3 PlayerStart = new Vector3(1.05f, 0.1f, 0.5f);
+    static readonly Vector3 PlayerStart = new Vector3(1.05f + BlockoutBuilder.ExtraWidth / 2f, 0.1f, 0.5f);
 
     // ---------- Your body (change these numbers to taste) ----------
     const float BodyWidth  = 0.43f; // shoulder width in metres

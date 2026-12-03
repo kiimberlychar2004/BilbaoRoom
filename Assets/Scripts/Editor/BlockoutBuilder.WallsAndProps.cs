@@ -9,7 +9,8 @@
 //   - the two-tier white wire dish rack on the blue hex-pattern mat,
 //   - the black jug kettle (handle, spout, lid, water window),
 //   - the bed frame + headboard widened to line up with the bathroom wall's corner,
-//   - the cardboard box moved from the floor onto the top of the wardrobe.
+//   - the cardboard box moved from the floor onto the top of the wardrobe,
+//   - the desk chair pushed in under the desk.
 //
 // Bilbao > Add Walls + Kitchen Props  swaps these into the room that's open now WITHOUT rebuilding it,
 // so hand edits are kept. Running it again replaces them (no duplicates).
@@ -27,6 +28,8 @@ public static partial class BlockoutBuilder
     // Cardboard box on the wardrobe top (Y 2.25); only 25 cm to the ceiling there.
     static readonly Vector3 CardboardBoxPos  = new Vector3(0.3f, 2.36f, 3.35f);
     static readonly Vector3 CardboardBoxSize = new Vector3(0.4f, 0.22f, 0.3f);
+    // Desk chair pushed in: its back ends up at X 0.58, just past the desktop's edge (X 0.5).
+    const float ChairPushIn = 0.42f;
 
     [MenuItem("Bilbao/Add Walls + Kitchen Props")]   // also fits the bed + moves the box
     public static void AddWallsAndPropsToOpenRoom()
@@ -40,6 +43,7 @@ public static partial class BlockoutBuilder
         materialCache.Clear();
         Undo.SetCurrentGroupName("Add Walls + Kitchen Props");
         BuildWallsAndProps(room.transform);
+        KeepWide(room.transform, "WallsAndProps");
         FitBedAndBox(room.transform);
         SoftFurnishings.Apply(room);   // re-drape the duvet + pillow over the wider mattress
         PhotoTextures.Apply();   // wood grain / granite / tiles on the new pieces, rounded edges (also saves the scene)
@@ -270,6 +274,7 @@ public static partial class BlockoutBuilder
     {
         float mid = BedStart + BedLength / 2f;
         float frameW = BedRight - BedLeft;
+        bool wide = IsWidened(room);   // if so, the bed side sits ExtraWidth further over (BlockoutBuilder.Widen.cs)
         Move("BedBase",        new Vector3(BedCentre, 0.175f, mid),  new Vector3(frameW, 0.35f, BedLength));
         Move("DrawerGap",      new Vector3(BedLeft - 0.001f, 0.175f, mid), null);
         Move("DrawerHandle_1", new Vector3(BedLeft - 0.005f, 0.25f, BedStart + 0.55f), null);
@@ -280,9 +285,18 @@ public static partial class BlockoutBuilder
         Move("Headboard",      new Vector3(BedCentre, 0.65f,  BathLength + 0.015f), new Vector3(frameW, 0.6f, 0.03f));
         Move("Headboard_Edge", new Vector3(BedCentre, 0.955f, BathLength + 0.015f), new Vector3(frameW, 0.02f, 0.035f));
         // Things that were on the floor where the wider bed now is.
-        Move("Backpack",   new Vector3(1.35f, 0.225f, 4.95f), null);
         Move("FlipFlop_L", new Vector3(1.3f,  0.01f, BedStart + 0.5f), null);
         Move("FlipFlop_R", new Vector3(1.41f, 0.01f, BedStart + 0.53f), null);
+
+        // The chair (seat, back, 4 legs, blanket): slide it in under the desk, once.
+        Transform chairBack = FindIn(room, "ChairBack");
+        if (chairBack != null && chairBack.position.x > 1.0f - ChairPushIn / 2f)
+            foreach (Transform t in room.GetComponentsInChildren<Transform>(true))
+                if (t.name == "ChairSeat" || t.name == "ChairBack" || t.name == "ChairLeg" || t.name == "PinkBlanket")
+                {
+                    Undo.RecordObject(t, "Fit Bed And Box");
+                    t.position += Vector3.left * ChairPushIn;
+                }
 
         // The box: up on the wardrobe, no longer something to bump into.
         Transform box = FindIn(room, "CardboardBox");
@@ -298,6 +312,7 @@ public static partial class BlockoutBuilder
             Transform t = FindIn(room, name);
             if (t == null) return;
             Undo.RecordObject(t, "Fit Bed And Box");
+            if (wide) position.x += MoveHalf.Contains(name) ? ExtraWidth / 2f : position.x >= SideSplit ? ExtraWidth : 0f;
             t.localPosition = position;
             if (size.HasValue) t.localScale = size.Value;
         }

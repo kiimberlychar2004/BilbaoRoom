@@ -40,7 +40,7 @@ public static class PortfolioBuild
 
     // Where the screenshot is taken from: standing by the window, looking back toward the entry
     // (like reference photo 1). Change these if you want a different shot.
-    static readonly Vector3 ShotPosition = new Vector3(2.3f, 1.55f, 5.25f);
+    static readonly Vector3 ShotPosition = new Vector3(2.3f + BlockoutBuilder.ExtraWidth, 1.55f, 5.25f);   // bed side of the widened room
     static readonly Vector3 ShotLookAt   = new Vector3(0.9f, 1.05f, 1.8f);
 
     [MenuItem("Bilbao/Build for Portfolio")]
