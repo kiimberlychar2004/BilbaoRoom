@@ -26,6 +26,9 @@ public class PlanarMirror : MonoBehaviour
              "drawn in the mirrored view, so the reflection comes out brighter than the room: this darkens it\n" +
              "back to match. You can drag it while playing.")]
     [Range(0.3f, 1.2f)] public float brightness = 0.75f;
+    [Tooltip("Redraw the reflection every N frames (1 = every frame). PerformanceGuard.cs raises this on slow\n" +
+             "devices: each redraw draws the whole room a second time.")]
+    [Range(1, 6)] public int updateEvery = 1;
 
     static readonly int ReflectionTex = Shader.PropertyToID("_ReflectionTex");
     static readonly int Brightness = Shader.PropertyToID("_Brightness");
@@ -36,6 +39,7 @@ public class PlanarMirror : MonoBehaviour
     RenderTexture target;
     MaterialPropertyBlock block;
     readonly List<Renderer> playerParts = new List<Renderer>();
+    StarterAssets.FirstPersonController player;   // found once, not every frame
 
     void OnEnable()
     {
@@ -61,6 +65,11 @@ public class PlanarMirror : MonoBehaviour
         Vector3 point = transform.position + normal * (transform.lossyScale.x * 0.5f);
         Vector3 toCam = cam.transform.position - point;
         if (Vector3.Dot(toCam, normal) <= 0f || toCam.magnitude > maxDistance) return;   // behind it / too far
+        // On slow devices, keep showing the last reflection for a few frames instead of redrawing it.
+        if (target != null && updateEvery > 1 && (Time.frameCount + GetInstanceID()) % updateEvery != 0) return;
+        // "On screen" only means "inside the camera's view", even if a wall is in the way (the bathroom
+        // mirror seen from the corridor through the wall). Skip it unless we can actually see some of it.
+        if (!CanSee(cam.transform.position, point, normal)) return;
 
         SetUp(cam);
 
@@ -123,7 +132,7 @@ public class PlanarMirror : MonoBehaviour
         if (hide)
         {
             playerParts.Clear();
-            var player = FindObjectOfType<StarterAssets.FirstPersonController>();
+            if (player == null) player = FindObjectOfType<StarterAssets.FirstPersonController>();
             if (player == null) return;
             foreach (Renderer r in player.GetComponentsInChildren<Renderer>())
                 if (r.enabled) { r.enabled = false; playerParts.Add(r); }
@@ -133,6 +142,19 @@ public class PlanarMirror : MonoBehaviour
             foreach (Renderer r in playerParts) if (r != null) r.enabled = true;
             playerParts.Clear();
         }
+    }
+
+    // True if a straight line from the camera reaches the middle or any corner of the mirror without
+    // hitting a wall (5 quick ray tests, much cheaper than drawing the room again for nothing).
+    bool CanSee(Vector3 eye, Vector3 point, Vector3 normal)
+    {
+        Vector3 up = transform.up * (transform.lossyScale.y * 0.4f);
+        Vector3 side = transform.forward * (transform.lossyScale.z * 0.4f);
+        Vector3 front = point + normal * 0.02f;   // just in front of the glass, so the mirror itself doesn't count
+        Vector3[] spots = { front, front + up + side, front + up - side, front - up + side, front - up - side };
+        foreach (Vector3 spot in spots)
+            if (!Physics.Linecast(eye, spot, ~0, QueryTriggerInteraction.Ignore)) return true;
+        return false;
     }
 
     // The plane in the reflection camera's space, nudged a little toward the room.
