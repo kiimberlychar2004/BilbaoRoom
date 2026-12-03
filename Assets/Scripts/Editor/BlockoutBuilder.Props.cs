@@ -60,7 +60,10 @@ public static partial class BlockoutBuilder
         {
             Bounds bed = bedR.bounds;
             // Both suitcases side by side between the bed's foot and the window wall, big one by the wall.
-            float bigX = bed.max.x - 0.03f - 0.21f;
+            // (the wall piece sticking out by the window takes the corner, so they sit just clear of it)
+            Transform pier = FindIn(room, "Wall_WindowPier");
+            float rightEdge = pier != null ? Mathf.Min(bed.max.x, pier.GetComponent<Renderer>().bounds.min.x - 0.01f) : bed.max.x;
+            float bigX = rightEdge - 0.03f - 0.21f;
             Transform big = FindIn(room, "Suitcase");
             if (big != null)
                 Suitcase(big, new Vector3(bigX, 0.325f, wallZ - 0.012f - 0.125f), new Vector3(0.42f, 0.65f, 0.25f),

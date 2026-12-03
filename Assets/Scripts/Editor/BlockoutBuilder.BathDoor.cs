@@ -55,7 +55,6 @@ public static partial class BlockoutBuilder
         SpanZ(room, "Bulkhead_Bath",  0f, BathLength);
         SpanZ(room, "DoorRail_Oak",   0f, BathLength);
         SpanZ(room, "Tiles_Outer",    0f, BathLength - 0.1f);
-        SpanZ(room, "WallPanel",      BedStart, IsShortened(room) ? RoomLength : SketchLength);
         Transform lamp = FindIn(room, "Bathroom_Light");
         if (lamp != null) { Undo.RecordObject(lamp, "Fit Bathroom + Bed"); lamp.position = new Vector3(lamp.position.x, lamp.position.y, BathLightZ); }
         FitToiletEnd(room);
@@ -86,6 +85,7 @@ public static partial class BlockoutBuilder
 
         // 4. The bed itself (frame, mattress, drawers, flip-flops) - the same tool Add Walls uses.
         FitBedAndBox(room);
+        FitBedWall(room);   // oak panel + shelf length, wall piece by the window, no sill, shower doors
 
         // 5. Rebuild the soft bedding, hoodie and suitcases around the new bed, re-texture the resized boxes.
         PhotoTextures.Apply();

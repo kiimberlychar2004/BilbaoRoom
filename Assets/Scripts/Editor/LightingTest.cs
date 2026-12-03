@@ -164,11 +164,13 @@ public static class LightingTest
     // Glass and the sky placeholder would block the sun in the bake, so they don't take part in it.
     static void KeepSeeThroughThingsOutOfBake()
     {
-        string[] names = { "Glass", "ShowerGlass_Front", "ShowerGlass_Side", "View_Placeholder" };
-        foreach (string n in names)
+        GameObject roomGo = GameObject.Find("Room");
+        if (roomGo == null) return;
+        foreach (Transform t in roomGo.GetComponentsInChildren<Transform>(true))
         {
-            GameObject go = GameObject.Find(n);
-            if (go == null) continue;
+            string n = t.name;
+            if (n != "Glass" && n != "View_Placeholder" && !n.StartsWith("ShowerGlass")) continue;
+            GameObject go = t.gameObject;
             StaticEditorFlags flags = GameObjectUtility.GetStaticEditorFlags(go);
             GameObjectUtility.SetStaticEditorFlags(go, flags & ~StaticEditorFlags.ContributeGI);
         }

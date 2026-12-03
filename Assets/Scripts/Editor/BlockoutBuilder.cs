@@ -88,6 +88,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         BuildMemoryCameras(r);
         WidenRoom(r);              // a bit wider than real life, for a comfier corridor (BlockoutBuilder.Widen.cs)
         ShortenRoom(r);            // shorter wall block by the kitchen + no gap at the desk end (BlockoutBuilder.Shorten.cs)
+        FitBedWall(r);             // wall piece by the window, oak panel + shelf length, shower doors (BlockoutBuilder.BedWall.cs)
         AimSunThroughWindow();
 
         Selection.activeGameObject = room;
@@ -188,12 +189,11 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         float showerLen = backInner - ShowerFront;
         float showerZ = ShowerFront + showerLen / 2f; // centre of the tray
         Box(p, "ShowerTray",   2.2f,  0.04f, showerZ,  1.0f, 0.08f, showerLen, WhiteGloss);
-        Glass(Box(p, "ShowerGlass_Front", 2.2f, 1.04f, ShowerFront,  1.0f, 1.9f, 0.01f, GlassMat));
         Glass(Box(p, "ShowerGlass_Side",  1.7f, 1.04f, showerZ,      0.01f, 1.9f, showerLen, GlassMat));
-        Box(p, "ShowerFrame_Front", 2.2f, 1.99f, ShowerFront,  1.0f, 0.03f, 0.03f, Steel, solid: false);
         Box(p, "ShowerFrame_Side",  1.7f, 1.99f, showerZ,      0.03f, 0.03f, showerLen, Steel, solid: false);
         Box(p, "ShowerFrame_Post",  1.7f, 1.04f, ShowerFront,  0.03f, 1.9f, 0.03f, Steel, solid: false);
         Box(p, "ShowerRail",   2.675f, 1.3f,  showerZ,  0.02f, 1.0f, 0.02f, Steel, solid: false);
+        // (The sliding glass doors across the front: BuildShowerDoors, BlockoutBuilder.BedWall.cs.)
         Cyl(p, "ShowerHead",   2.62f,  1.85f, showerZ,  0.12f, 0.02f, Steel);
 
         // Wall-hung sink with mirror above, on the outer wall straight across from the door.
@@ -314,7 +314,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         Box(p, "Pillow",       BedCentre, 0.6f,  BedStart + 0.25f,  0.6f, 0.1f, 0.35f, Bedding, solid: false);
 
         // Oak panel on the wall along the bed, up to the window wall (photo 1).
-        float panelLen = 5.5f - BedStart;
+        float panelLen = BedPanelLength;   // from the bed head, not the whole bed (photo)
         Box(p, "WallPanel",    2.69f, 0.5f, BedStart + panelLen / 2f,  0.02f, 1.0f, panelLen, Oak, solid: false);
 
         // Small open oak cubby on the wall above the bed head (photo 5).
@@ -347,7 +347,6 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         Glass(Box(p, "Glass",  1.35f, 1.55f, 5.55f,  2.1f,  1.3f,  0.01f, GlassMat)); // memory spot
         Box(p, "Handle_1",     1.28f, 1.55f, 5.495f, 0.02f, 0.12f, 0.02f, WhiteGloss, solid: false);
         Box(p, "Handle_2",     1.42f, 1.55f, 5.495f, 0.02f, 0.12f, 0.02f, WhiteGloss, solid: false);
-        Box(p, "Sill",         1.35f, 0.9f,  5.45f,  2.2f,  0.03f, 0.12f, WhiteGloss);
         Box(p, "BlindBox",     1.35f, 2.3f,  5.45f,  2.2f,  0.1f,  0.1f,  Grey);
 
         // Placeholder for the view: a bright sky-coloured wall outside.
@@ -1250,7 +1249,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
 
         // ---------------- Bed: the long open oak shelf on the wall above it, and my bag ----------------
         Transform s = Group(v, "BedShelf");
-        const float sz = 3.85f, sw = 1.0f;
+        const float sz = BedStart + BedPanelLength / 2f, sw = BedPanelLength;   // hugs the bed-head corner, as long as the oak panel
         Box(s, "Shelf_Back",   2.69f,  1.75f, sz, 0.02f, 0.3f, sw, Oak, solid: false);
         Box(s, "Shelf_Top",    2.575f, 1.89f, sz, 0.25f, 0.02f, sw, Oak, solid: false);
         Box(s, "Shelf_Bottom", 2.575f, 1.61f, sz, 0.25f, 0.02f, sw, Oak, solid: false);
