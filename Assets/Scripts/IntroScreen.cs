@@ -96,8 +96,8 @@ public class IntroScreen : MonoBehaviour
 
         Text controls = Words("Controls", card.transform, font, 17, FontStyle.Normal, new Vector2(170, -85), new Vector2(560, 50));
         controls.text = touch
-            ? "Left side: walk     Right side: look around     Tap: use"
-            : "WASD: walk     Mouse: look     E: use     Shift: run     - / + : volume     M: mute";
+            ? "Left side: walk     Right side: look around     Tap: use     Button: crouch"
+            : "WASD: walk     Mouse: look     E: use     Shift: crouch     - / + : volume     M: mute";
         controls.horizontalOverflow = HorizontalWrapMode.Wrap;
 
         VolumeSlider(card.transform, font, new Vector2(170, -135));

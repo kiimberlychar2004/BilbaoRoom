@@ -20,7 +20,7 @@ using UnityEngine.Rendering;
 using UnityEditor;
 using Object = UnityEngine.Object;
 
-public static class BlockoutBuilder
+public static partial class BlockoutBuilder   // "partial": more of it is in BlockoutBuilder.WallsAndProps.cs
 {
     // ---------- Key layout numbers (change one, then rebuild) ----------
     // Bathroom length along Z, from the entry wall to the OUTSIDE of its back wall.
@@ -69,6 +69,7 @@ public static class BlockoutBuilder
         BuildLaptop(r);
         BuildVlogDetails(r);
         BuildOpenables(r);
+        BuildWallsAndProps(r);     // extra wall bits, sink, dish rack, kettle (BlockoutBuilder.WallsAndProps.cs)
         BuildMemoryCameras(r);
         AimSunThroughWindow();
 
@@ -121,20 +122,17 @@ public static class BlockoutBuilder
         Box(p, "EntryDoor",   1.05f, 1.05f, -0.05f,  0.9f, 2.1f, 0.045f, Oak);
         // (Door handle: see BuildPhotoDetails - it's on the bathroom side.)
 
-        // Oak trim around the door (the right side is hidden by the bathroom wall).
-        Box(p, "Trim_Left",   0.565f, 1.07f,  0.005f, 0.07f, 2.14f, 0.01f, Oak, solid: false);
+        // Oak trim over the door. (Both sides meet walls: the bathroom on the right, the solid block
+        // beside the kitchen on the left - see BuildExtraWalls, which also has the coat hook + jacket.)
         Box(p, "Trim_Top",    1.015f, 2.135f, 0.005f, 0.97f, 0.07f, 0.01f, Oak, solid: false);
-
-        // Coat hook with the jacket, on the wall beside the door.
-        Box(p, "CoatHook",    0.3f, 1.7f,  0.025f,  0.03f, 0.03f, 0.05f, Steel, solid: false);
-        Box(p, "Jacket",      0.3f, 1.35f, 0.07f,   0.4f,  0.65f, 0.1f,  Navy,  solid: false);
 
         // Thermostat and socket on the bathroom's outer wall, facing the bed (photo 1).
         Box(p, "Thermostat",  1.62f, 1.5f, BathLength + 0.005f,  0.08f, 0.08f, 0.01f, WhiteGloss, solid: false);
         Box(p, "BedSocket",   2.45f, 1.07f, BathLength + 0.005f,  0.15f, 0.08f, 0.01f, WhiteGloss, solid: false);
 
-        // Cardboard box on the floor by the wardrobe, just past the corridor (photos 1 and 5).
-        Box(p, "CardboardBox", 0.85f, 0.15f, BathLength + 0.2f,  0.4f, 0.3f, 0.3f, Cardboard);
+        // Cardboard box on top of the wardrobe (top at 2.25, ceiling at 2.5, so it's 22 cm tall to fit).
+        Box(p, "CardboardBox", CardboardBoxPos.x, CardboardBoxPos.y, CardboardBoxPos.z,
+            CardboardBoxSize.x, CardboardBoxSize.y, CardboardBoxSize.z, Cardboard, solid: false);
     }
 
     // ======================================================================
@@ -184,11 +182,7 @@ public static class BlockoutBuilder
         Box(p, "SinkTap",      2.66f, 0.92f, 1.0f,   0.06f, 0.08f, 0.03f, Steel, solid: false);
         Box(p, "Mirror",       2.688f, 1.45f, 1.0f,  0.01f, 0.65f, 0.5f,  MirrorMat, solid: false); // memory spot
 
-        // Toilet against the entry wall, towel shelf above it (photo 3).
-        Box(p, "ToiletTank",   2.2f, 0.6f,  0.1f,    0.36f, 0.4f,  0.18f, WhiteGloss);
-        Box(p, "ToiletBowl",   2.2f, 0.2f,  0.4f,    0.36f, 0.4f,  0.5f,  WhiteGloss);
-        Box(p, "TowelShelf",   2.2f, 1.65f, 0.13f,   0.5f,  0.02f, 0.25f, WhiteGloss);
-        Box(p, "Towels",       2.2f, 1.71f, 0.13f,   0.35f, 0.1f,  0.2f,  Bedding, solid: false);
+        // (The toilet + its shelves, beside the tiled pipe box in the corner: BuildExtraWalls.)
     }
 
     // ======================================================================
@@ -196,19 +190,15 @@ public static class BlockoutBuilder
     // ======================================================================
     static void BuildKitchen(Transform p)
     {
-        // Base cabinets + black granite top (overhangs 2 cm).
+        // Base cabinets. (The black granite top, with the sink cut into it: BuildKitchenSink.)
         Box(p, "BaseCabinets", 0.3f,  0.44f, 1.9f,   0.6f,  0.88f, 1.8f, Oak);
-        Box(p, "Countertop",   0.31f, 0.9f,  1.9f,   0.62f, 0.04f, 1.8f, Granite);
         for (int i = 0; i < 3; i++) // drawer handles
             Box(p, "BaseHandle_" + (i + 1), 0.605f, 0.8f, 1.3f + i * 0.6f, 0.01f, 0.015f, 0.15f, Black, solid: false);
 
         // Oak backsplash between counter and upper cabinets.
         Box(p, "Backsplash",   0.01f, 1.21f, 1.9f,   0.02f, 0.58f, 1.8f, Oak, solid: false);
 
-        // Sink + tap (entry end), induction hob (wardrobe end).
-        Box(p, "Sink",         0.33f, 0.922f, 1.4f,  0.38f, 0.005f, 0.4f, Steel, solid: false);
-        Box(p, "Tap",          0.05f, 0.99f,  1.4f,  0.03f, 0.15f,  0.03f, Steel, solid: false);
-        Box(p, "TapSpout",     0.1f,  1.055f, 1.4f,  0.1f,  0.02f,  0.02f, Steel, solid: false);
+        // Induction hob (wardrobe end). (The sink + tap at the entry end: BuildKitchenSink.)
         Box(p, "Hob",          0.3f,  0.922f, 2.45f, 0.5f,  0.005f, 0.5f,  Black, solid: false);
 
         // Upper cabinets (Y 1.5-2.25): cabinet | Svan microwave with cabinet above | cabinet with Beko hood.
@@ -225,9 +215,7 @@ public static class BlockoutBuilder
         Box(p, "UnderCabinetStrip", 0.28f, 1.495f, 1.9f, 0.03f, 0.005f, 1.7f, WarmGlow, solid: false);
 
         // Things on the counter (photo 6). The red pot is a planned memory object.
-        Box(p, "BlueCloth",    0.38f, 0.922f, 1.78f, 0.4f,  0.004f, 0.3f,  BlueCloth, solid: false);
-        Box(p, "DishRack",     0.38f, 1.0f,   1.78f, 0.3f,  0.15f,  0.25f, WhiteGloss, solid: false);
-        Cyl(p, "Kettle",       0.1f,  1.03f,  2.0f,  0.16f, 0.22f, Black);
+        // (The dish rack on its blue mat and the kettle: BuildDishRack / BuildKettle.)
         Cyl(p, "PaperTowel",   0.1f,  1.045f, 2.13f, 0.12f, 0.25f, WhiteGloss);
         Cyl(p, "SteelPot",     0.3f,  0.98f,  2.33f, 0.18f, 0.12f, Steel);
         Cyl(p, "RedPot",       0.3f,  0.99f,  2.58f, 0.2f,  0.13f, RedPaint, solid: true); // memory object
@@ -290,17 +278,18 @@ public static class BlockoutBuilder
     }
 
     // ======================================================================
-    // Bed: X 1.725-2.675, head against the bathroom wall (Z = BedStart), foot near the window
+    // Bed: X BedLeft-BedRight (1.5-2.68: flush with the bathroom wall's corner, up to the wall panel),
+    // head against the bathroom wall (Z = BedStart), foot near the window
     // ======================================================================
     static void BuildBed(Transform p)
     {
         float mid = BedStart + BedLength / 2f;
-        Box(p, "BedBase",      2.2f, 0.175f, mid,  0.95f, 0.35f, BedLength, Oak);   // with drawers
-        Box(p, "DrawerGap",    1.724f, 0.175f, mid, 0.002f, 0.3f, 0.006f, Black, solid: false);
-        Box(p, "DrawerHandle_1", 1.72f, 0.25f, BedStart + 0.55f, 0.015f, 0.015f, 0.15f, Black, solid: false);
-        Box(p, "DrawerHandle_2", 1.72f, 0.25f, BedStart + 1.5f,  0.015f, 0.015f, 0.15f, Black, solid: false);
-        Box(p, "Mattress",     2.2f, 0.45f, mid,               0.9f, 0.2f, 2.0f,  Bedding); // memory object
-        Box(p, "Pillow",       2.2f, 0.6f,  BedStart + 0.25f,  0.6f, 0.1f, 0.35f, Bedding, solid: false);
+        Box(p, "BedBase",      BedCentre, 0.175f, mid,  BedRight - BedLeft, 0.35f, BedLength, Oak);   // with drawers
+        Box(p, "DrawerGap",    BedLeft - 0.001f, 0.175f, mid, 0.002f, 0.3f, 0.006f, Black, solid: false);
+        Box(p, "DrawerHandle_1", BedLeft - 0.005f, 0.25f, BedStart + 0.55f, 0.015f, 0.015f, 0.15f, Black, solid: false);
+        Box(p, "DrawerHandle_2", BedLeft - 0.005f, 0.25f, BedStart + 1.5f,  0.015f, 0.015f, 0.15f, Black, solid: false);
+        Box(p, "Mattress",     BedCentre, 0.45f, mid,               MattressWidth, 0.2f, 2.0f,  Bedding); // memory object
+        Box(p, "Pillow",       BedCentre, 0.6f,  BedStart + 0.25f,  0.6f, 0.1f, 0.35f, Bedding, solid: false);
 
         // Oak panel on the wall along the bed, up to the window wall (photo 1).
         float panelLen = 5.5f - BedStart;
@@ -317,9 +306,9 @@ public static class BlockoutBuilder
         // Suitcase standing in the snug gap between the bed foot and the window wall.
         Box(p, "Suitcase",     2.2f,  0.325f, (BedEnd + 5.5f) / 2f,  0.42f, 0.65f, 0.25f, Black); // memory object
         // Bags on the floor beside the bed, near the window (photo 5); flip-flops by the bed.
-        Box(p, "Backpack",     1.55f, 0.225f, 4.95f,  0.2f,  0.45f, 0.3f,  Black);
-        Box(p, "FlipFlop_L",   1.55f, 0.01f,  BedStart + 0.5f,   0.1f, 0.02f, 0.26f, Brown, solid: false);
-        Box(p, "FlipFlop_R",   1.66f, 0.01f,  BedStart + 0.53f,  0.1f, 0.02f, 0.26f, Brown, solid: false);
+        Box(p, "Backpack",     1.35f, 0.225f, 4.95f,  0.2f,  0.45f, 0.3f,  Black);
+        Box(p, "FlipFlop_L",   1.3f,  0.01f,  BedStart + 0.5f,   0.1f, 0.02f, 0.26f, Brown, solid: false);
+        Box(p, "FlipFlop_R",   1.41f, 0.01f,  BedStart + 0.53f,  0.1f, 0.02f, 0.26f, Brown, solid: false);
     }
 
     // ======================================================================
@@ -431,8 +420,8 @@ public static class BlockoutBuilder
         Cyl(p, "SmokeDetector",  1.05f, 2.23f,  0.55f, 0.1f,  0.04f, WhiteGloss);
 
         // ---- Headboard: oak panel with a grey top edge, against the bathroom wall behind the pillow. ----
-        Box(p, "Headboard",      2.2f, 0.65f,  BathLength + 0.015f,  0.95f, 0.6f,  0.03f, Oak, solid: false);
-        Box(p, "Headboard_Edge", 2.2f, 0.955f, BathLength + 0.015f,  0.95f, 0.02f, 0.035f, Grey, solid: false);
+        Box(p, "Headboard",      BedCentre, 0.65f,  BathLength + 0.015f,  BedRight - BedLeft, 0.6f,  0.03f, Oak, solid: false);
+        Box(p, "Headboard_Edge", BedCentre, 0.955f, BathLength + 0.015f,  BedRight - BedLeft, 0.02f, 0.035f, Grey, solid: false);
         // The socket sits just above the headboard, not behind it.
         Transform socket = FindIn(room, "BedSocket");
         if (socket != null)
@@ -772,7 +761,6 @@ public static class BlockoutBuilder
 
         Carcass(o, "SinkUnit", 0.6f, bY0, 0.88f, 1.0f, 1.6f, white, Oak);
         Door(o, "SinkCupboardDoor", 0.6f, bY0, bY1, 1.0f, 1.6f, 0.8f, 0.15f, false, "cupboard");
-        Cyl(o, "SinkTrap",    0.2f,  0.6f,  1.4f,  0.05f, 0.5f, Grey);
         Cyl(o, "Bin",         0.32f, 0.28f, 1.42f, 0.25f, 0.32f, Grey);
         Cyl(o, "BinLid",      0.32f, 0.445f,1.42f, 0.26f, 0.015f, Black);
         Cyl(o, "Cleaner_1",   0.18f, 0.22f, 1.1f,  0.07f, 0.2f, blue);
@@ -1191,17 +1179,13 @@ public static class BlockoutBuilder
         Material oil     = Mat("Bottle_Oil",   new Color(0.95f, 0.78f, 0.25f), 0.8f);
         Material soy     = Mat("Bottle_Soy",   new Color(0.33f, 0.17f, 0.07f), 0.8f);
         Material soap    = Mat("Bottle_Soap",  new Color(0.72f, 0.8f, 0.52f), 0.6f);
-        Material blue    = Mat("Plastic_Blue", new Color(0.22f, 0.33f, 0.82f), 0.5f);
-        Material mopBlue = Mat("Mop_Blue",     new Color(0.35f, 0.7f, 0.8f), 0.4f);
         Material paper   = Mat("Paper_Map",    new Color(0.93f, 0.9f, 0.8f), 0.05f);
         Material tissue  = Mat("Box_Tissue",   new Color(0.42f, 0.29f, 0.23f), 0.2f);
         Material rugMat  = Mat("Rug_Brown",    new Color(0.38f, 0.27f, 0.2f), 0.05f);
-        Material loo     = Mat("ToiletPaper",  new Color(0.86f, 0.91f, 0.98f), 0.3f);
 
         // ---------------- Kitchen (counter top at Y 0.92, front edge X 0.62) ----------------
         Transform k = Group(v, "Kitchen");
-        // tap with its white water filter, and the soap
-        Cyl(k, "WaterFilter", 0.14f, 1.01f, 1.4f,  0.05f, 0.08f, WhiteGloss);
+        // the soap (the tap + water filter: BuildKitchenSink)
         Cyl(k, "Soap",        0.1f,  0.98f, 1.53f, 0.06f, 0.12f, soap);
         Cyl(k, "SoapPump",    0.1f,  1.06f, 1.53f, 0.015f, 0.04f, Black);
         // the lilac towel with a yellow edge, draped over the front of the sink
@@ -1210,13 +1194,7 @@ public static class BlockoutBuilder
         Box(k, "SinkTowel_Edge",  0.627f, 0.772f, 1.4f, 0.006f, 0.012f, 0.4f, yellow, solid: false);
         // socket on the backsplash above the dish rack
         Box(k, "Socket_Kitchen",  0.022f, 1.15f, 1.75f, 0.01f, 0.08f, 0.08f, WhiteGloss, solid: false);
-        // wire dish rack on the blue mat, with a black pan and white plates standing in it
-        Box(k, "Rack_Base",  0.38f, 0.935f, 1.78f, 0.3f, 0.01f, 0.25f, WhiteGloss, solid: false);
-        Box(k, "Rack_Back",  0.25f, 1.0f,   1.78f, 0.01f, 0.13f, 0.25f, WhiteGloss, solid: false);
-        Box(k, "Rack_Front", 0.52f, 0.97f,  1.78f, 0.01f, 0.07f, 0.25f, WhiteGloss, solid: false);
-        Cyl(k, "Rack_Pan",    0.33f, 1.07f, 1.69f, 0.26f, 0.012f, Black).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        Cyl(k, "Rack_Plate1", 0.36f, 1.05f, 1.77f, 0.22f, 0.01f, WhiteGloss).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        Cyl(k, "Rack_Plate2", 0.38f, 1.04f, 1.84f, 0.2f,  0.01f, WhiteGloss).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        // (the wire dish rack: BuildDishRack)
         // bottles by the paper towels, the wire trivet and a white mug by the hob
         Cyl(k, "OilBottle",    0.08f, 1.04f,  2.22f, 0.07f, 0.24f, oil);
         Cyl(k, "OilCap",       0.08f, 1.17f,  2.22f, 0.035f, 0.025f, RedPaint);
@@ -1226,10 +1204,7 @@ public static class BlockoutBuilder
         Cyl(k, "Mug",          0.5f,  0.97f,  2.12f, 0.085f, 0.1f, WhiteGloss);
         Box(k, "MugHandle",    0.55f, 0.97f,  2.12f, 0.025f, 0.06f, 0.01f, WhiteGloss, solid: false);
         // (the tea towel and green cloth on the cupboard handles are added with the doors: BuildOpenables)
-        // the mop leaning in the corner by the door
-        GameObject stick = Cyl(k, "Mop_Stick", 0.12f, 0.7f, 0.85f, 0.025f, 1.35f, mopBlue);
-        stick.transform.localRotation = Quaternion.Euler(0f, 0f, 8f);
-        Box(k, "Mop_Head", 0.2f, 0.03f, 0.85f, 0.14f, 0.05f, 0.3f, Grey, solid: false);
+        // (the mop leaning in the corner by the door: BuildExtraWalls)
 
         // ---------------- Entry ----------------
         Box(v, "FuseBox", 1.49f, 2.0f, 0.25f, 0.03f, 0.3f, 0.3f, WhiteGloss, solid: false);
@@ -1243,9 +1218,6 @@ public static class BlockoutBuilder
         Cyl(b, "Sink_Toothbrush",   2.62f, 0.99f, 0.93f, 0.012f, 0.14f, green);
         Cyl(b, "Sink_YellowBottle", 2.62f, 0.94f, 1.12f, 0.045f, 0.12f, oil);
         Cyl(b, "Sink_BlackBottle",  2.62f, 0.95f, 1.19f, 0.035f, 0.15f, Black);
-        Box(b, "UpperShelf",  2.2f, 2.0f,  0.13f, 0.5f,  0.02f, 0.25f, WhiteGloss, solid: false);
-        Box(b, "ToiletRolls", 2.2f, 2.1f,  0.13f, 0.35f, 0.18f, 0.2f,  loo, solid: false);
-        Cyl(b, "ToiletBrush", 2.55f, 0.2f, 0.62f, 0.09f, 0.38f, blue);
         Cyl(b, "Shower_Bottle1", 2.6f,  0.14f, 2.93f, 0.06f, 0.16f, WhiteGloss);
         Cyl(b, "Shower_Bottle2", 2.6f,  0.14f, 2.85f, 0.06f, 0.16f, soap);
         Cyl(b, "Shower_Bottle3", 2.52f, 0.13f, 2.93f, 0.05f, 0.14f, soy);

@@ -88,7 +88,7 @@ The original DJI exports are in `Assets/Videos`. The game plays the `.mp4` copie
 2. Clone with [Git LFS](https://git-lfs.com/) installed (images, audio and models are stored with LFS).
 3. Open `Assets/Scenes/BilbaoRoom.unity` and press **Play**.
 
-**Controls:** WASD to move · mouse to look · Shift to walk faster · **E** to use / open / watch · **- / +** volume · **M** mute · Esc to free the cursor (or close a video)
+**Controls:** WASD to move · mouse to look · hold **Shift** to crouch · **E** to use / open / watch · **- / +** volume · **M** mute · Esc to free the cursor (or close a video)
 
 **On a phone or tablet:** left thumb to walk (a joystick appears under your thumb) · right thumb to look around · tap to use. Volume is on the intro card. Works in the mobile browser; landscape recommended.
 

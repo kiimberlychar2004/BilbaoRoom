@@ -75,7 +75,7 @@ public static class RoundedEdges
             if (t.name == "Structure") return true;
         string n = r.name;
         if (n.StartsWith("Wall") || n.StartsWith("Tiles") || n.StartsWith("Floor") || n.StartsWith("Ceiling") ||
-            n.StartsWith("Entry_AboveDoor") || n == "View_Placeholder" || n == "Glass" || n.Contains("Mirror"))
+            n.StartsWith("Entry_AboveDoor") || n.StartsWith("Countertop_") || n == "View_Placeholder" || n == "Glass" || n.Contains("Mirror"))
             return true;
         Material m = r.sharedMaterial;
         if (m == null) return true;

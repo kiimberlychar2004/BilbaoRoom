@@ -117,6 +117,17 @@ public static class RoomSceneSetup
         Undo.RecordObject(fps, "Fit Player");
         fps.GroundedRadius = radius;
 
+        // --- The visible body ("Capsule"): Starter Assets makes it a 1 m wide, 2 m tall pill no matter
+        //     how big the collider is. Unity's capsule mesh is 1 wide x 2 tall at scale 1, so scale it to
+        //     my width and height, and centre it where the collider is. ---
+        Transform body = FindByName(capsule.transform, "Capsule");
+        if (body != null)
+        {
+            Undo.RecordObject(body, "Fit Player");
+            body.localScale = new Vector3(BodyWidth, BodyHeight / 2f, BodyWidth);
+            body.localPosition = controller.center;
+        }
+
         // --- Eyes: the camera follows this point ---
         // The capsule's own position sits ~0.09 above the floor, so subtract that.
         Transform eyes = FindByName(capsule.transform, "PlayerCameraRoot");

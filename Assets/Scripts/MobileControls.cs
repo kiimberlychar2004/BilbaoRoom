@@ -5,6 +5,7 @@
 //   Right half of the screen : drag = look around
 //   Quick tap (right half)   : MobileControls.Tapped fires with the screen position -
 //                              the memory-object script can listen to this as its "press E" on phones.
+//   Round button, bottom right: crouch / stand up (PlayerCrouch.cs)
 //
 // Nothing needs to be added to the scene: Unity starts this automatically when the game loads
 // (same trick as FpsCounter). It stays asleep until the first touch, so keyboard + mouse
@@ -32,6 +33,7 @@ public class MobileControls : MonoBehaviour
     const float TapMaxMoveFraction = 0.02f;       // ...that moved less than this (fraction of screen) is a tap
     const float PhoneHorizontalFov = 95f;         // how wide you see side to side on a phone, in degrees
     const float PhoneMinFov = 45f, PhoneMaxFov = 70f; // limits for the camera's (vertical) field of view
+    const float CrouchButtonSize = 0.55f;         // crouch button radius, as a fraction of the joystick's
 
     /// <summary>True once the player has touched the screen (use it to show "tap" instead of "press E").</summary>
     public static bool IsTouchActive { get; private set; }
@@ -45,10 +47,11 @@ public class MobileControls : MonoBehaviour
     CinemachineVirtualCamera playerCamera;
 
     int moveFinger = -1, lookFinger = -1;    // which finger is doing what (-1 = none)
+    int buttonFinger = -1;                   // the finger pressing the crouch button
     Vector2 moveOrigin;                      // where the walking thumb first touched
     Vector2 lookStart; double lookStartTime; // for telling taps apart from drags
 
-    RectTransform joystickBase, joystickKnob;
+    RectTransform joystickBase, joystickKnob, crouchButton;
     Canvas canvas;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -82,8 +85,13 @@ public class MobileControls : MonoBehaviour
 
             if (touch.phase == TouchPhase.Began)
             {
-                // Left half starts walking, right half starts looking (one finger each).
-                if (pos.x < Screen.width * 0.5f && moveFinger == -1)
+                // The crouch button first; then left half starts walking, right half starts looking (one finger each).
+                if (buttonFinger == -1 && OnCrouchButton(pos, joystickRadius))
+                {
+                    buttonFinger = id;
+                    PlayerCrouch.Toggle();
+                }
+                else if (pos.x < Screen.width * 0.5f && moveFinger == -1)
                 {
                     moveFinger = id;
                     moveOrigin = pos;
@@ -98,7 +106,11 @@ public class MobileControls : MonoBehaviour
 
             bool ended = touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled;
 
-            if (id == moveFinger)
+            if (id == buttonFinger)
+            {
+                if (ended) buttonFinger = -1;
+            }
+            else if (id == moveFinger)
             {
                 if (ended) moveFinger = -1;
                 else move = Vector2.ClampMagnitude((pos - moveOrigin) / joystickRadius, 1f);
@@ -119,6 +131,7 @@ public class MobileControls : MonoBehaviour
         input.MoveInput(move);
         input.LookInput(PixelsToLook(lookPixels));
         UpdateJoystickGraphic(move, joystickRadius);
+        UpdateCrouchButton(joystickRadius);
         UpdatePhoneFov();
     }
 
@@ -184,6 +197,47 @@ public class MobileControls : MonoBehaviour
         joystickBase = MakeImage("Joystick Base", canvasGo.transform, circle, new Color(1f, 1f, 1f, 0.18f));
         joystickKnob = MakeImage("Joystick Knob", joystickBase, circle, new Color(1f, 0.95f, 0.88f, 0.55f));
         joystickBase.gameObject.SetActive(false);
+
+        // Crouch button: a soft circle with a word on it, bottom right.
+        crouchButton = MakeImage("Crouch Button", canvasGo.transform, circle, new Color(1f, 1f, 1f, 0.18f));
+        GameObject labelGo = new GameObject("Label");
+        labelGo.transform.SetParent(crouchButton, false);
+        Text label = labelGo.AddComponent<Text>();
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.text = "Crouch";
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = new Color(1f, 1f, 1f, 0.85f);
+        label.raycastTarget = false;
+        label.resizeTextForBestFit = true;
+        label.resizeTextMaxSize = 40;
+        RectTransform lr = label.rectTransform;
+        lr.anchorMin = Vector2.zero; lr.anchorMax = Vector2.one;
+        lr.offsetMin = lr.offsetMax = Vector2.zero;
+    }
+
+    // Where the crouch button sits (pixels), and how big it is.
+    Vector2 CrouchButtonCentre(float joystickRadius)
+    {
+        Rect safe = Screen.safeArea;
+        float r = joystickRadius * CrouchButtonSize;
+        return new Vector2(safe.xMax - r * 1.8f, safe.yMin + r * 1.8f);
+    }
+
+    bool OnCrouchButton(Vector2 pos, float joystickRadius)
+    {
+        return crouchButton != null &&
+               Vector2.Distance(pos, CrouchButtonCentre(joystickRadius)) < joystickRadius * CrouchButtonSize * 1.2f;
+    }
+
+    void UpdateCrouchButton(float joystickRadius)
+    {
+        if (crouchButton == null) return;
+        crouchButton.sizeDelta = Vector2.one * joystickRadius * CrouchButtonSize * 2f;
+        crouchButton.position = CrouchButtonCentre(joystickRadius);
+        // Warm and brighter while crouched, faint while standing.
+        crouchButton.GetComponent<Image>().color = PlayerCrouch.IsCrouching
+            ? new Color(1f, 0.85f, 0.55f, 0.45f)
+            : new Color(1f, 1f, 1f, 0.15f);
     }
 
     void UpdateJoystickGraphic(Vector2 move, float radius)
