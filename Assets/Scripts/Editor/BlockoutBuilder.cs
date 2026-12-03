@@ -90,6 +90,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         ShortenRoom(r);            // shorter wall block by the kitchen + no gap at the desk end (BlockoutBuilder.Shorten.cs)
         FitBedWall(r);             // wall piece by the window, oak panel + shelf length, shower doors (BlockoutBuilder.BedWall.cs)
         AimSunThroughWindow();
+        OutsideView.Build();       // the street, park and buildings outside the window (OutsideView.cs)
 
         Selection.activeGameObject = room;
         Debug.Log("Bilbao room built.");
@@ -740,6 +741,7 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         materialCache.Clear();
         Undo.SetCurrentGroupName("Make Doors Openable");
         BuildOpenables(room.transform);
+        KeepWide(room.transform, "Openables");   // built at the sketch numbers: fit them to the shortened room
         PhotoTextures.Apply();   // real-size wood grain on the new panels (also saves the scene)
         Debug.Log("Wardrobe, fridge and cupboard doors now open with E.");
     }
@@ -824,14 +826,19 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         Box(fd, "Fridge_TeaTowel", 0.013f, 0.71f - bMid, -(fw - 0.12f), 0.008f, 0.2f, 0.13f, WhiteGloss, solid: false);
 
         Carcass(o, "PotUnit", 0.6f, bY0, 0.88f, 2.2f, 2.8f, white, Oak);
-        OpenableDoor pots = Door(o, "PotCupboardDoor", 0.6f, bY0, bY1, 2.8f, 2.2f, 0.8f, 0.15f, false, "cupboard");
+        // Under the hob: a cutlery drawer on top (photo), the pot cupboard door below it.
+        const float drawerY0 = 0.72f;
+        // Hinged on the wardrobe side (as in the real kitchen). Open, it lies flat against the open wardrobe door.
+        OpenableDoor pots = Door(o, "PotCupboardDoor", 0.6f, bY0, drawerY0 - 0.005f, 2.8f, 2.2f, 0.62f, 0.15f, false, "cupboard");
+        Box(o, "PotUnit_DrawerRail", 0.29f, drawerY0 - 0.012f, 2.5f, 0.54f, 0.018f, 0.56f, white, solid: false);
+        BuildCutleryDrawer(o, 0.6f, drawerY0, bY1, 2.2f, 2.8f);
         Box(o, "PotUnit_Shelf",  0.29f, 0.48f, 2.5f, 0.54f, 0.018f, 0.56f, white, solid: false);
         Cyl(o, "BigPot",         0.3f,  0.2f,  2.4f, 0.24f, 0.16f, Steel);
         Cyl(o, "BigPotLid",      0.3f,  0.285f,2.4f, 0.245f,0.01f, Steel);
         Cyl(o, "FryingPan",      0.32f, 0.13f, 2.67f,0.24f, 0.03f, Black);
         Cyl(o, "Plates",         0.3f,  0.52f, 2.38f,0.22f, 0.06f, WhiteGloss);
         Cyl(o, "Bowls",          0.3f,  0.53f, 2.65f,0.15f, 0.08f, WhiteGloss);
-        Box(pots.transform, "PotDoor_GreenCloth", 0.013f, 0.72f - bMid, -(fw - 0.12f), 0.008f, 0.18f, 0.12f, green, solid: false);
+        Box(pots.transform, "PotDoor_GreenCloth", 0.013f, 0.56f - (bY0 + drawerY0) / 2f, -(fw - 0.12f), 0.008f, 0.18f, 0.12f, green, solid: false);
 
         // ---------------- Wall cupboards (front at X 0.35) ----------------
         // Left of the microwave: crockery (photo 6). Right, above the hood: food (photo 5).
@@ -861,7 +868,8 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         Box(o, "Food_Snacks", 0.17f, 2.1f,  2.45f, 0.2f,  0.1f, 0.35f, orange, solid: false);
 
         // ---------------- Wardrobe (X 0-0.6, Z 2.8-3.8): both doors open together ----------------
-        // Inside (photos 17, 18): hanging rail on the left, shelves with baskets and shoes on the right.
+        // Inside: a high shelf on top, the hanging rail right across under it, and two low shelves at the
+        // bottom (shoes and a storage box on the floor under them).
         Carcass(o, "WardrobeUnit", 0.6f, 0f, 2.25f, 2.8f, 3.8f, white, Oak);
         OpenableDoor wl = Door(o, "WardrobeDoor_Left",  0.6f, 0.02f, 2.24f, 2.8f, 3.3f, 1.15f, 0.3f, true, "wardrobe");
         OpenableDoor wr = Door(o, "WardrobeDoor_Right", 0.6f, 0.02f, 2.24f, 3.8f, 3.3f, 1.15f, 0.3f, true, "wardrobe");
@@ -873,32 +881,33 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         wr.promptAnchor = null;
 
         Box(o, "Wardrobe_TopShelf", 0.29f, 1.92f, 3.3f,  0.54f, 0.018f, 0.96f, white, solid: false);
-        Box(o, "Wardrobe_Divider",  0.29f, 0.97f, 3.43f, 0.54f, 1.9f,   0.018f, white, solid: false);
-        Box(o, "Wardrobe_Rail",     0.3f,  1.83f, 3.12f, 0.02f, 0.02f,  0.6f,  Steel, solid: false);
+        Box(o, "Wardrobe_Rail",     0.3f,  1.83f, 3.3f,  0.02f, 0.02f,  0.94f, Steel, solid: false);
+        const float lowShelf1 = 0.32f, lowShelf2 = 0.62f;
+        Box(o, "Wardrobe_LowShelf_1", 0.29f, lowShelf1, 3.3f, 0.54f, 0.018f, 0.96f, white, solid: false);
+        Box(o, "Wardrobe_LowShelf_2", 0.29f, lowShelf2, 3.3f, 0.54f, 0.018f, 0.96f, white, solid: false);
         Color[] clothes = {
             new Color(0.3f, 0.36f, 0.2f), new Color(0.75f, 0.12f, 0.12f), new Color(0.95f, 0.95f, 0.93f),
             new Color(0.12f, 0.15f, 0.3f), new Color(0.55f, 0.56f, 0.58f), new Color(0.3f, 0.5f, 0.75f),
             new Color(0.82f, 0.74f, 0.6f), new Color(0.08f, 0.08f, 0.09f), new Color(0.4f, 0.65f, 0.35f) };
-        float[] lengths = { 0.85f, 0.6f, 0.65f, 0.95f, 0.7f, 0.6f, 1.0f, 0.75f, 0.65f };
+        float[] lengths = { 0.85f, 0.6f, 0.65f, 0.95f, 0.7f, 0.6f, 1.0f, 0.75f, 0.65f };   // all clear of the low shelves
         for (int i = 0; i < clothes.Length; i++)
         {
-            float z = 2.86f + i * 0.062f;
+            float z = 2.88f + i * 0.095f;   // spread along the whole rail
             Box(o, "Hanger_" + (i + 1),  0.3f, 1.8f, z, 0.38f, 0.012f, 0.01f, Black, solid: false);
             Box(o, "Clothes_" + (i + 1), 0.3f, 1.79f - lengths[i] / 2f, z, 0.44f, lengths[i], 0.035f,
                 Mat("Clothes_" + (i + 1), clothes[i], 0.05f), solid: false);
         }
         Box(o, "Wardrobe_StorageBox", 0.3f, 0.13f, 3.1f, 0.4f, 0.22f, 0.4f, Cardboard, solid: false);
-        for (int i = 0; i < 4; i++)
-            Box(o, "Wardrobe_Shelf_" + (i + 1), 0.29f, 0.38f + i * 0.38f, 3.61f, 0.54f, 0.018f, 0.33f, white, solid: false);
-        // shoes on the floor and the first shelf, baskets, folded clothes
+        // shoes and the storage box on the floor, sandals + a basket on the first low shelf, folded clothes
+        // and another basket on the second
         Box(o, "Sneakers_L", 0.25f, 0.05f, 3.55f, 0.26f, 0.08f, 0.09f, WhiteGloss, solid: false);
         Box(o, "Sneakers_R", 0.25f, 0.05f, 3.66f, 0.26f, 0.08f, 0.09f, WhiteGloss, solid: false);
-        Box(o, "Sandals_L",  0.25f, 0.405f, 3.55f, 0.25f, 0.03f, 0.09f, Brown, solid: false);
-        Box(o, "Sandals_R",  0.25f, 0.405f, 3.66f, 0.25f, 0.03f, 0.09f, Brown, solid: false);
-        Box(o, "Basket_1",   0.3f,  0.85f, 3.61f, 0.4f, 0.17f, 0.3f, WhiteGloss, solid: false);
-        Box(o, "Folded_1",   0.3f,  1.2f,  3.61f, 0.3f, 0.1f,  0.28f, Mat("Clothes_4", clothes[3], 0.05f), solid: false);
-        Box(o, "Folded_2",   0.3f,  1.29f, 3.61f, 0.3f, 0.08f, 0.28f, Mat("Clothes_7", clothes[6], 0.05f), solid: false);
-        Box(o, "Basket_2",   0.3f,  1.62f, 3.61f, 0.4f, 0.17f, 0.3f, WhiteGloss, solid: false);
+        Box(o, "Sandals_L",  0.25f, lowShelf1 + 0.024f, 3.55f, 0.25f, 0.03f, 0.09f, Brown, solid: false);
+        Box(o, "Sandals_R",  0.25f, lowShelf1 + 0.024f, 3.66f, 0.25f, 0.03f, 0.09f, Brown, solid: false);
+        Box(o, "Basket_1",   0.3f,  lowShelf1 + 0.094f, 3.05f, 0.4f, 0.17f, 0.3f, WhiteGloss, solid: false);
+        Box(o, "Folded_1",   0.3f,  lowShelf2 + 0.059f, 3.63f, 0.3f, 0.1f,  0.28f, Mat("Clothes_4", clothes[3], 0.05f), solid: false);
+        Box(o, "Folded_2",   0.3f,  lowShelf2 + 0.149f, 3.63f, 0.3f, 0.08f, 0.28f, Mat("Clothes_7", clothes[6], 0.05f), solid: false);
+        Box(o, "Basket_2",   0.3f,  lowShelf2 + 0.094f, 3.05f, 0.4f, 0.17f, 0.3f, WhiteGloss, solid: false);
         Box(o, "Wardrobe_Bag",  0.3f, 2.05f, 3.05f, 0.35f, 0.24f, 0.4f, olive, solid: false);
         Box(o, "Wardrobe_Box2", 0.3f, 2.04f, 3.55f, 0.4f, 0.22f, 0.35f, Cardboard, solid: false);
 
@@ -947,6 +956,42 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
                 t.gameObject.isStatic = false;
     }
 
+    // The cutlery drawer under the hob: an oak front with a bar handle, a grey drawer box behind it with the
+    // moulded cutlery tray (long slots on the left, one wide compartment on the right), a few knives and forks.
+    // E slides it out of the cupboard (OpenableDoor with Slide By), pulled out toward the room (+X).
+    static void BuildCutleryDrawer(Transform p, float front, float y0, float y1, float z0, float z1)
+    {
+        Material tray = Mat("Drawer_Grey",  new Color(0.46f, 0.52f, 0.58f), 0.35f);
+        Material moul = Mat("Drawer_Tray",  new Color(0.34f, 0.39f, 0.45f), 0.3f);
+        float h = y1 - y0, w = z1 - z0;
+        Transform d = Group(p, "CutleryDrawer");
+        d.localPosition = new Vector3(front, (y0 + y1) / 2f, (z0 + z1) / 2f);
+        Box(d, "CutleryDrawer_Front", -0.01f, 0f, 0f, 0.02f, h - 0.004f, w - 0.004f, Oak, solid: true);
+        GameObject handle = Box(d, "CutleryDrawer_Handle", 0.006f, 0.015f, 0f, 0.01f, 0.015f, 0.15f, Black, solid: false);
+
+        // the drawer box (0.5 deep, just inside the cupboard sides)
+        const float depth = 0.5f, boxH = 0.09f;
+        float inner = w - 0.06f, by = -h / 2f + 0.02f;     // bottom of the box
+        Box(d, "CutleryDrawer_Bottom", -0.02f - depth / 2f, by,              0f, depth, 0.006f, inner, tray, solid: false);
+        Box(d, "CutleryDrawer_SideA",  -0.02f - depth / 2f, by + boxH / 2f, -inner / 2f, depth, boxH, 0.01f, tray, solid: false);
+        Box(d, "CutleryDrawer_SideB",  -0.02f - depth / 2f, by + boxH / 2f,  inner / 2f, depth, boxH, 0.01f, tray, solid: false);
+        Box(d, "CutleryDrawer_Back",   -0.02f - depth,      by + boxH / 2f,  0f, 0.01f, boxH, inner, tray, solid: false);
+        // moulded tray: four long slots on the left 60%, a wide compartment on the right
+        float tz0 = -inner / 2f + 0.01f, slot = inner * 0.6f / 4f;
+        for (int i = 1; i <= 4; i++)
+            Box(d, "CutleryTray_Divider_" + i, -0.02f - depth / 2f, by + 0.025f, tz0 + i * slot, depth - 0.02f, 0.045f, 0.008f, moul, solid: false);
+        Box(d, "CutleryTray_Cross", -0.02f - depth + 0.12f, by + 0.02f, tz0 + slot * 2f, 0.008f, 0.035f, slot * 4f, moul, solid: false);
+        // a knife, a fork and a spoon in the first three slots
+        for (int i = 0; i < 3; i++)
+            Box(d, "Cutlery_" + (i + 1), -0.02f - depth / 2f + 0.05f, by + 0.01f, tz0 + (i + 0.5f) * slot, 0.2f, 0.004f, 0.018f, Steel, solid: false);
+
+        OpenableDoor door = d.gameObject.AddComponent<OpenableDoor>();
+        door.thing = "drawer";
+        door.slideBy = new Vector3(0.4f, 0f, 0f);
+        door.swingTime = 0.4f;
+        door.promptAnchor = handle.transform;
+    }
+
     // Hollow cupboard body open at the front (front face at X = front, back against the wall at X 0),
     // with one invisible collider so you can't walk into it.
     static void Carcass(Transform p, string name, float front, float y0, float y1, float z0, float z1,
@@ -980,13 +1025,16 @@ public static partial class BlockoutBuilder   // "partial": more of it is in Blo
         float cy = (y0 + y1) / 2f;
         Transform pivot = Group(p, name);
         pivot.localPosition = new Vector3(front, cy, hingeZ);
-        Box(pivot, name + "_Panel", -0.01f, 0f, dir * w / 2f, 0.02f, y1 - y0 - 0.004f, w - 0.004f, Oak, solid: false);
+        // Solid: the panel's collider swings with it, so you bump into an open door instead of walking through.
+        Box(pivot, name + "_Panel", -0.01f, 0f, dir * w / 2f, 0.02f, y1 - y0 - 0.004f, w - 0.004f, Oak, solid: true);
         GameObject handle = verticalHandle
             ? Box(pivot, name + "_Handle", 0.01f,  handleY - cy, dir * (w - 0.05f), 0.015f, handleLength, 0.015f, Black, solid: false)
             : Box(pivot, name + "_Handle", 0.006f, handleY - cy, dir * (w - 0.12f), 0.01f, 0.015f, handleLength, Black, solid: false);
         OpenableDoor door = pivot.gameObject.AddComponent<OpenableDoor>();
         door.thing = thing;
-        door.openAngle = 100f * dir;          // always swings out into the room
+        // Always swings out into the room, and stops square to the cupboard front (90 deg), so it lies flat
+        // against the next cupboard's edge instead of swinging into it (or into the wall beside it).
+        door.openAngle = 90f * dir;
         door.promptAnchor = handle.transform;
         foreach (Transform t in pivot.GetComponentsInChildren<Transform>(true))
             t.gameObject.isStatic = false;    // it moves, so no static batching / baked lighting

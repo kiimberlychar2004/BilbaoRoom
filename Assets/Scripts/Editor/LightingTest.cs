@@ -85,6 +85,7 @@ public static class LightingTest
 
         RoundedEdges.Apply(GameObject.Find("Room"));
         SetUpLights();
+        if (GameObject.Find("Outside") != null) OutsideView.Build();   // the view outside follows the sun's new angle
         KeepSeeThroughThingsOutOfBake();
         SmallThingsUseLightProbes();
         Transform lightingRoot = FreshRoot("Lighting");

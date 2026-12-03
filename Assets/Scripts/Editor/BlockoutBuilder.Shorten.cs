@@ -89,17 +89,32 @@ public static partial class BlockoutBuilder
     static void Shorten(Transform t)
     {
         // A plain folder (nothing on it but its Transform): look at what's inside instead.
-        if (t.GetComponents<Component>().Length == 1)
+        // (An empty one with no children is a marker, e.g. where a prompt floats: it moves like a thing.)
+        if (t.GetComponents<Component>().Length == 1 && t.childCount > 0)
         {
             foreach (Transform child in Children(t)) Shorten(child);
             return;
         }
 
         // A thing (or a moving door with things on it): which side, and where are its two ends along Z?
+        // Measured from what you see; an invisible collider (cupboard bodies) from its box instead.
         Renderer[] renderers = t.GetComponentsInChildren<Renderer>(true);
+        BoxCollider onlyCollider = renderers.Length == 0 ? t.GetComponent<BoxCollider>() : null;
         Bounds b = renderers.Length > 0 && t.GetComponent<ParticleSystem>() == null
             ? renderers[0].bounds : new Bounds(t.position, Vector3.zero);
         foreach (Renderer r in renderers) if (t.GetComponent<ParticleSystem>() == null) b.Encapsulate(r.bounds);
+        if (onlyCollider != null)
+        {
+            b = new Bounds(t.TransformPoint(onlyCollider.center), Vector3.Scale(onlyCollider.size, t.lossyScale));
+            Undo.RecordObject(onlyCollider, "Shorten Room");
+            float cz = b.center.z;
+            float n0c = ShortZ(b.min.z, b.center.x >= SideSplit), n1c = ShortZ(b.max.z, b.center.x >= SideSplit);
+            // Move the collider's box (its object sits at the room's origin), and stretch it if needed.
+            Vector3 c = onlyCollider.center, s = onlyCollider.size;
+            onlyCollider.center = new Vector3(c.x, c.y, c.z + ((n0c + n1c) / 2f - cz) / Mathf.Max(1e-4f, t.lossyScale.z));
+            onlyCollider.size = new Vector3(s.x, s.y, (n1c - n0c) / Mathf.Max(1e-4f, t.lossyScale.z));
+            return;
+        }
         bool bedSide = b.center.x >= SideSplit;
         float z0 = b.min.z, z1 = b.max.z;
         float n0 = ShortZ(z0, bedSide), n1 = ShortZ(z1, bedSide);
