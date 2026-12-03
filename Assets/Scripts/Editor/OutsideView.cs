@@ -79,7 +79,10 @@ public static class OutsideView
         Box("Grass", new Vector3(cx, G - 0.05f, 150f), new Vector3(1000f, 0.1f, 900f));   // reaches past the view's edges
         // The street runs straight from the far right to the bend just past Caser (xb), then turns away
         // to the south-west (BendSouth). Everything along the street stops at xb; the bend carries it on.
-        xb = cx - 72f;
+        // My room is close to both ends: the bend (just past Caser) on the left, and the blue-grey tower
+        // + the crossroads with Jesus Galindez Etorbidea on the right.
+        xb = cx - 40f;
+        xr = cx + 42f;
         float roadMid = (xb + cx + 200f) / 2f, roadLen = cx + 200f - xb;
         Box("Pavement", new Vector3(roadMid, G + 0.06f, wallZ + 4.4f), new Vector3(roadLen, 0.12f, 2.0f));
         Box("Asphalt",  new Vector3(roadMid, G + 0.01f, wallZ + 10.0f), new Vector3(roadLen, 0.02f, 9.2f));
@@ -107,7 +110,7 @@ public static class OutsideView
         string[] carColours = { "CarWhite", "CarSilver", "CarGrey", "CarBlue", "CarWhite", "CarRed", "CarSilver", "CarDark" };
         float carZ = wallZ + 6.5f + 1.0f;
         int c = 0;
-        for (float x = cx - 34f; x < cx + 36f; x += Random.Range(4.7f, 5.6f))
+        for (float x = xb + 4f; x < xr - 10f; x += Random.Range(4.7f, 5.6f))
         {
             if (x > cx + 2f && x < cx + 10f) continue;                         // the containers go here
             if (c == 3) Van(new Vector3(x + 0.4f, G, carZ));
@@ -124,7 +127,7 @@ public static class OutsideView
         // the park side: parked cars too, and the big dark-grey containers with round lids
         float farZ = wallZ + 13.5f;
         c = 2;
-        for (float x = cx - 36f; x < cx + 36f; x += Random.Range(4.8f, 5.8f))
+        for (float x = xb + 4f; x < xr - 10f; x += Random.Range(4.8f, 5.8f))
         {
             if (x > cx - 9f && x < cx - 1f) continue;
             Car(new Vector3(x, G, farZ), carColours[c++ % carColours.Length]);
@@ -137,7 +140,7 @@ public static class OutsideView
         }
 
         // ---- Curved street lamps, both sides ----
-        for (float x = cx - 48f; x < cx + 50f; x += 16f)
+        for (float x = xb + 4f; x < xr - 8f; x += 16f)
         {
             Lamp(new Vector3(x + 6f, G, wallZ + 5.0f), Vector3.forward);    // my side, arching over the road
             Lamp(new Vector3(x, G, wallZ + 16.8f), Vector3.back);           // park side
@@ -148,8 +151,8 @@ public static class OutsideView
         // Across the road, just to my right, at the corner beside the park: the tall blue-grey tower with
         // tiled balconies (close by, not down the street), and a second one behind it.
         // (its front right at the park-side pavement, beside the crossroads to the right)
-        Building("BlueTower", new Vector3(cx + 46f, G, park + 7.5f), new Vector3(15f, 40f, 15f));
-        Building("BlueTower", new Vector3(cx + 46f, G, park + 30f),  new Vector3(15f, 36f, 15f));
+        Building("BlueTower", new Vector3(xr - 17f, G, park + 7.5f), new Vector3(15f, 40f, 15f));
+        Building("BlueTower", new Vector3(xr - 17f, G, park + 30f),  new Vector3(15f, 36f, 15f));
         // Poteneko parkea is deep (~100 m, map). Behind it: the school with its green artificial-turf
         // pitch, and the orange-roofed brick blocks of Txurdinaga, mostly hidden by the park's trees.
         Box("Turf", new Vector3(cx + 14f, G + 0.03f, park + 88f), new Vector3(34f, 0.06f, 24f));
@@ -160,7 +163,6 @@ public static class OutsideView
         // Down the street on my side (only seen looking left along it): the orange-brick block with
         // balconies, and at the far end the tall orange tower.
         // (their fronts line up with my building's, so they stand behind the pavement, not on the road)
-        Building("Tower", new Vector3(cx - 62f, G, wallZ - 8f),  new Vector3(26f, 20f, 16f));
         // ---- The park across the road ----
         ParkDetails(cx, park);
         Vector2[] trees = {
@@ -173,7 +175,8 @@ public static class OutsideView
             // (spread over the whole depth of the park, ~90 m)
             Vector3 foot = new Vector3(cx + t.x + Random.Range(-1f, 1f), G, park + t.y * 2.1f + Random.Range(-2f, 2f));
             bool onPitch = foot.x > cx - 5f && foot.x < cx + 33f && foot.z > park + 74f && foot.z < park + 102f;
-            if (!InBuilding(foot, 4f) && !onPitch) Tree(foot, Random.Range(0.85f, 1.35f));   // not through towers / on the pitch
+            bool onRoad = foot.x > xr - 8f;                                                  // the cross street
+            if (!InBuilding(foot, 4f) && !onPitch && !onRoad) Tree(foot, Random.Range(0.85f, 1.35f));   // not through towers / on the pitch
         }
 
         // Far away and low: they just peek over the park's trees, faded into the haze.
@@ -183,6 +186,7 @@ public static class OutsideView
         Blob("Hill", new Vector3(cx + 10f,  G - 30f, 440f), new Vector3(380f, 90f, 160f), smooth: true);
 
         WindowGlass(glass);
+        DuskSky();
 
         BothEnds(cx, wallZ, park);
         Merge();
@@ -198,7 +202,6 @@ public static class OutsideView
     {
         float G = Ground;
         // ---- the crossroads ----
-        float xr = cx + 64f;   // middle of the cross street: Jesus Galindez Etorbidea, north along Gabriel Aresti (map)
         Box("Asphalt", new Vector3(xr, G + 0.012f, wallZ + 20f), new Vector3(9f, 0.02f, 120f));
         Box("Pavement", new Vector3(xr - 5.8f, G + 0.06f, wallZ + 40f), new Vector3(2.6f, 0.12f, 50f));
         Box("Pavement", new Vector3(xr + 5.8f, G + 0.06f, wallZ + 20f), new Vector3(2.6f, 0.12f, 120f));
@@ -223,7 +226,7 @@ public static class OutsideView
         Blob("Forest", new Vector3(xr + 140f, G + 5f, wallZ + 190f), new Vector3(220f, 120f, 200f), smooth: true, leafy: true);
 
         // ---- down the street (left) ----
-        for (float x = xb + 4f; x < cx + 40f; x += Random.Range(8f, 11f))        // street trees on the park side
+        for (float x = xb + 4f; x < xr - 8f; x += Random.Range(8f, 11f))         // street trees on the park side
         {
             Vector3 foot = new Vector3(x, G, wallZ + 17.8f);
             if (!InBuilding(foot, 3f)) Tree(foot, Random.Range(0.8f, 1.05f));
@@ -239,10 +242,19 @@ public static class OutsideView
             if (Random.value < 0.8f) Car(new Vector3(x + 1.5f, G, wallZ + 13.5f), Random.value < 0.5f ? "CarGrey" : "CarDark");
         }
         // the park ends on the left at the big orange-brick block (Street View, 39 Gabriel Aresti)
-        ParkEndBlock(cx - 56f, park);
+        ParkEndBlock(xb + 10f, park);
         // past Caser the street bends away to the south-west, with the city along it
         BendSouth(wallZ, park);
-        Blob("Hill", new Vector3(cx - 330f, G - 30f, wallZ + 300f), new Vector3(320f, 240f, 260f), smooth: true);   // the mountain
+        // the mountain at the end of the street (my dusk photo looking down Gabriel Aresti): a big rounded,
+        // wooded one, straight on past the bend, rising well above the street; misty cloud drifting about.
+        Vector3 streetOn = new Vector3(-Mathf.Cos(BendAngle * Mathf.Deg2Rad), 0f, Mathf.Sin(BendAngle * Mathf.Deg2Rad));
+        Vector3 peak = new Vector3(xb, 0f, wallZ + 10f) + streetOn * 360f;
+        Blob("Hill",  new Vector3(peak.x, G - 80f, peak.z + 30f), new Vector3(300f, 270f, 220f), smooth: true);
+        Blob("Cloud", new Vector3(cx - 220f, G + 60f, wallZ + 300f), new Vector3(240f, 26f, 120f), smooth: true, leafy: true);
+        Blob("Cloud", new Vector3(cx - 150f, G + 85f, wallZ + 360f), new Vector3(180f, 20f, 90f), smooth: true, leafy: true);
+        Blob("Cloud", new Vector3(cx + 60f,  G + 95f, wallZ + 400f), new Vector3(260f, 24f, 110f), smooth: true, leafy: true);
+        Blob("Cloud", new Vector3(cx + 200f, G + 75f, wallZ + 260f), new Vector3(200f, 22f, 120f), smooth: true, leafy: true);
+        Blob("Cloud", new Vector3(cx - 40f,  G + 130f, wallZ + 330f), new Vector3(300f, 18f, 140f), smooth: true, leafy: true);
         // more of the city further off, fading into the haze (behind my side, and far beyond the park)
         for (int i = 0; i < 9; i++)
             Building(i % 2 == 0 ? "CreamBlock" : "BrownBlock",
@@ -263,24 +275,24 @@ public static class OutsideView
         float G = Ground;
         // paths
         Box("ParkPath", new Vector3(cx - 6f,  G + 0.03f, park + 20f), new Vector3(3.2f, 0.04f, 40f));   // in from the street
-        Box("ParkPath", new Vector3(cx + 2f,  G + 0.03f, park + 40f), new Vector3(76f, 0.04f, 3f));     // across the park
-        Box("ParkPath", new Vector3(cx - 24f, G + 0.03f, park + 62f), new Vector3(3f, 0.04f, 44f));
-        Add("ParkPath", cube, Matrix4x4.TRS(new Vector3(cx + 8f, G + 0.03f, park + 22f), Quaternion.Euler(0f, 38f, 0f), new Vector3(2.6f, 0.04f, 36f)));
+        Box("ParkPath", new Vector3((xb + 17f + xr - 7f) / 2f, G + 0.03f, park + 40f), new Vector3(xr - 7f - xb - 17f, 0.04f, 3f));   // across
+        Box("ParkPath", new Vector3(cx - 16f, G + 0.03f, park + 62f), new Vector3(3f, 0.04f, 44f));
+        Add("ParkPath", cube, Matrix4x4.TRS(new Vector3(cx - 12f, G + 0.03f, park + 24f), Quaternion.Euler(0f, -38f, 0f), new Vector3(2.6f, 0.04f, 30f)));
         Box("Paving", new Vector3(cx + 14f, G + 0.025f, park + 1.5f), new Vector3(16f, 0.04f, 3f));    // pink paving by the corner
         Box("Paving", new Vector3(cx - 6f, G + 0.025f, park + 0.8f), new Vector3(7f, 0.04f, 1.6f));     // and at the way in
 
         // the raised lawn with its brick wall
-        float rx0 = cx + 18f, rx1 = cx + 38f, rz0 = park + 3f, rz1 = park + 30f;
+        float rx0 = cx + 2f, rx1 = xr - 26f, rz0 = park + 3f, rz1 = park + 30f;   // right of the way in, up to the tower
         Box("Grass", new Vector3((rx0 + rx1) / 2f, G + 0.45f, (rz0 + rz1) / 2f), new Vector3(rx1 - rx0, 0.9f, rz1 - rz0));
         Box("Brick", new Vector3((rx0 + rx1) / 2f, G + 0.46f, rz0 - 0.15f), new Vector3(rx1 - rx0 + 0.3f, 0.92f, 0.3f));
         Box("Brick", new Vector3(rx0 - 0.15f, G + 0.46f, (rz0 + rz1) / 2f), new Vector3(0.3f, 0.92f, rz1 - rz0));
         Box("Stone", new Vector3((rx0 + rx1) / 2f, G + 0.94f, rz0 - 0.15f), new Vector3(rx1 - rx0 + 0.35f, 0.05f, 0.36f));
-        for (int i = 0; i < 4; i++)                                                                        // vent grilles
+        for (int i = 0; i < 3; i++)                                                                        // vent grilles
             Box("Metal", new Vector3(rx0 + 2.5f + i * 4.8f, G + 0.42f, rz0 - 0.31f), new Vector3(2.4f, 0.42f, 0.03f));
 
         // thin teal park lamps with small round heads, along the paths
         Vector2[] lamps = { new Vector2(-8.5f, 6), new Vector2(-8.5f, 22), new Vector2(-3, 37.5f), new Vector2(14, 37.5f),
-                            new Vector2(30, 42.5f), new Vector2(-20, 42.5f), new Vector2(-26.5f, 58), new Vector2(5, 12) };
+                            new Vector2(30, 42.5f), new Vector2(-14, 42.5f), new Vector2(-18.5f, 58), new Vector2(5, 1.5f) };
         foreach (Vector2 l in lamps)
         {
             Vector3 foot = new Vector3(cx + l.x, G, park + l.y);
@@ -292,16 +304,53 @@ public static class OutsideView
         // benches beside the paths (seat, backrest, legs), and black bins on posts next to some
         Bench(new Vector3(cx - 9f,  G, park + 14f), 90f);
         Bench(new Vector3(cx - 9f,  G, park + 28f), 90f);
-        for (float x = cx - 30f; x < cx + 36f; x += 9f)
+        for (float x = xb + 20f; x < xr - 10f; x += 9f)
             Bench(new Vector3(x, G, park + 42.2f), 180f);
-        Bench(new Vector3(cx - 21.5f, G, park + 52f), -90f);
-        Bench(new Vector3(cx - 21.5f, G, park + 66f), -90f);
+        Bench(new Vector3(cx - 13.5f, G, park + 52f), -90f);
+        Bench(new Vector3(cx - 13.5f, G, park + 66f), -90f);
         foreach (Vector2 b in new[] { new Vector2(-8.6f, 17), new Vector2(-12, 42.4f), new Vector2(15, 42.4f), new Vector2(-4, 1.2f) })
         {
             Vector3 foot = new Vector3(cx + b.x, G, park + b.y);
             Rod("Metal", foot, foot + Vector3.up * 0.9f, 0.06f);
             Add("BinDark", cylinder, Matrix4x4.TRS(foot + new Vector3(0f, 0.75f, 0.2f), Quaternion.identity, new Vector3(0.4f, 0.3f, 0.4f)));
         }
+    }
+
+    // A big Himalayan cedar like the one on my side of the street: a tall trunk with wide, flat, drooping
+    // layers of dark blue-green branches, getting narrower up to a nodding tip.
+    static void Cedar(Vector3 foot, float h)
+    {
+        Rod("Trunk", foot, foot + Vector3.up * (h * 0.85f), 0.6f);
+        const int tiers = 7;
+        for (int k = 0; k < tiers; k++)
+        {
+            float f = k / (float)(tiers - 1);                      // 0 bottom .. 1 top
+            float w = Mathf.Lerp(9f, 2.2f, f);
+            Vector3 c = foot + Vector3.up * Mathf.Lerp(3f, h - 1.2f, f) + new Vector3(Random.Range(-0.6f, 0.6f), 0f, Random.Range(-0.6f, 0.6f));
+            Blob("Cedar", c, new Vector3(w, Mathf.Lerp(1.6f, 1.2f, f), w * Random.Range(0.8f, 1f)), leafy: true);
+            // the layer's edges hang down a little
+            Blob("Cedar", c + new Vector3(w * 0.35f, -0.6f, 0f), new Vector3(w * 0.45f, 1.1f, w * 0.5f), leafy: true);
+        }
+        Blob("Cedar", foot + new Vector3(0.6f, h - 0.2f, 0f), new Vector3(1f, 1.8f, 1f), leafy: true);   // nodding tip
+    }
+
+    // The dusk sky from my photo: blue overhead, a pink-peach glow low down toward the sunset.
+    // Becomes the scene's skybox, so the room's baked light picks up its colours (re-bake to see that).
+    static void DuskSky()
+    {
+        string path = MatFolder + "/DuskSky.mat";
+        Material m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null)
+        {
+            Shader sh = Shader.Find("Bilbao/DuskSky");
+            if (sh == null) return;
+            m = new Material(sh);
+            AssetDatabase.CreateAsset(m, path);
+        }
+        m.SetVector("_SunDir", sunDir);
+        EditorUtility.SetDirty(m);
+        RenderSettings.skybox = m;
+        DynamicGI.UpdateEnvironment();
     }
 
     // A park bench: dark wooden seat and backrest on metal legs. yaw turns it (0 = facing -Z, the road).
@@ -316,7 +365,8 @@ public static class OutsideView
 
     // ------------------------------------------------------------------ the bend to the south-west
     static float xb;   // where the street starts to bend (just past Caser Residencial)
-    const float BendAngle = 32f;   // map: Gabriel Aresti swings ~30 deg west heading south towards Eroski
+    static float xr;   // the middle of the cross street at the crossroads on the right
+    const float BendAngle = 18f;   // a gentle swing to the south-west (map); my side's buildings still hide most of it
 
     // The street after the bend: built as if it ran straight on to the left, then everything in it is
     // turned BendAngle around the bend point, so it swings away from my side (map).
@@ -603,7 +653,7 @@ public static class OutsideView
         slope.m10 = Downhill;
         foreach (var kv in parts)
         {
-            if (kv.Key != "Ledge" && kv.Key != "Hill")
+            if (kv.Key != "Ledge" && kv.Key != "Hill" && kv.Key != "Cloud")
                 for (int i = 0; i < kv.Value.Count; i++)
                 {
                     CombineInstance ci = kv.Value[i];
@@ -640,6 +690,7 @@ public static class OutsideView
             case "Grass":      col = new Color(0.34f, 0.5f, 0.2f); break;
             case "Hedge":      col = new Color(0.2f, 0.36f, 0.14f); break;
             case "Conifer":    col = new Color(0.13f, 0.27f, 0.16f); break;
+            case "Cedar":      col = new Color(0.12f, 0.22f, 0.18f); break;   // dark blue-green
             case "Tree":       col = new Color(0.27f, 0.45f, 0.17f); break;
             case "TreeLight":  col = new Color(0.38f, 0.56f, 0.2f); break;
             case "TreeDark":   col = new Color(0.17f, 0.31f, 0.13f); break;
@@ -688,6 +739,14 @@ public static class OutsideView
         }
         string path = MatFolder + "/Outside_" + key + ".mat";
         Material m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (key == "Cloud")
+        {
+            if (m == null) { m = new Material(Shader.Find("Bilbao/Cloud")); AssetDatabase.CreateAsset(m, path); }
+            m.SetColor("_Color", new Color(0.98f, 0.88f, 0.86f, 0.5f));    // misty, touched pink by the sunset
+            m.SetColor("_HazeColor", new Color(0.9f, 0.8f, 0.82f));
+            EditorUtility.SetDirty(m);
+            return m;
+        }
         if (m == null)
         {
             m = new Material(Shader.Find("Bilbao/Outdoor"));
@@ -700,8 +759,8 @@ public static class OutsideView
         // the look of the light and air (set every run, so tweaks here always reach the existing materials)
         m.SetColor("_SkyLight", new Color(0.66f, 0.7f, 0.78f));
         m.SetColor("_GroundLight", new Color(0.36f, 0.33f, 0.28f));
-        m.SetColor("_HazeColor", new Color(0.74f, 0.8f, 0.87f));
-        m.SetFloat("_HazeDistance", 260f);
+        m.SetColor("_HazeColor", new Color(0.76f, 0.78f, 0.86f));  // cool, misty lavender-grey (dusk, high up)
+        m.SetFloat("_HazeDistance", 210f);
         EditorUtility.SetDirty(m);
         return m;
     }

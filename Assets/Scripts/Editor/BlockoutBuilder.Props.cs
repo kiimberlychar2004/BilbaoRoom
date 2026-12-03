@@ -74,6 +74,9 @@ public static partial class BlockoutBuilder
 
             Transform mattress = FindIn(room, "Mattress");
             if (mattress != null) Hoodie(room, mattress, FindIn(room, "Duvet"), bed);
+
+            // My black utility backpack, standing on the floor against the window wall, just left of the suitcases.
+            Backpack(room, bedBase.parent, new Vector3(bigX - 0.21f - 0.04f - 0.36f - 0.06f - 0.16f, 0f, wallZ));
         }
 
         Transform jacket = FindIn(room, "Jacket"), hook = FindIn(room, "CoatHook");
@@ -151,49 +154,116 @@ public static partial class BlockoutBuilder
     // ======================================================================
     static void Hoodie(Transform room, Transform mattress, Transform duvet, Bounds bed)
     {
+        // My olive-green zip hoodie (photos), tossed loose and messy on the bed: hood toward the pillow,
+        // one sleeve flung out, one flopped over, the long silver zip, the kangaroo pocket, ribbed hem,
+        // and my hand-drawn doodles on the front ("H*TWORSE", "CITY OF STARS", the star guy, the heart,
+        // the flower bunny) - cut straight out of the photo (References/hoodie_front.png).
         RemoveByName(room, "GreenBag");   // the box that stood in for it
         RemoveByName(room, "Hoodie");
         float fallback = mattress.position.y + mattress.lossyScale.y / 2f + 0.03f;
-        Func<float, float, float> surface = SurfaceHeight(duvet, fallback);
+        // (lies over the tops of the duvet's lumps, 6 cm around, so no crease pokes through it)
+        Func<float, float, float> surface = SurfaceHeight(duvet, fallback, 3);
+        Bounds top = mattress.GetComponent<Renderer>().bounds;   // it all stays on the mattress, nothing hangs off
 
         // Garment layout in its own flat coordinates (metres): u across, w toward the hood.
-        // It's turned 25 degrees on the bed, hood toward the pillow.
-        Vector3 centre = new Vector3(bed.center.x + 0.12f, 0f, bed.max.z - 0.45f);
-        float turn = 25f * Mathf.Deg2Rad;
+        // A little turned on the bed (15 degrees), hood toward the pillow.
+        Vector3 centre = new Vector3(bed.center.x + 0.12f, 0f, bed.max.z - 0.6f);
+        float turn = 15f * Mathf.Deg2Rad;
         Vector2 right = new Vector2(Mathf.Cos(turn), -Mathf.Sin(turn)), toHood = new Vector2(-Mathf.Sin(turn), -Mathf.Cos(turn));
-        Vector2 Garment(float x, float z) { var d = new Vector2(x - centre.x, z - centre.z); return new Vector2(Vector2.Dot(d, right), Vector2.Dot(d, toHood)); }
         Vector3 World(Vector2 g) { Vector2 p = new Vector2(centre.x, centre.z) + right * g.x + toHood * g.y; return new Vector3(p.x, 0f, p.y); }
 
         // Parts (distance to each edge: negative inside) and how puffy each one is.
-        float Body(Vector2 g)    => RoundBoxSdf(g, new Vector2(0f, 0f), new Vector2(0.24f, 0.28f), 0.05f);
-        float Hood(Vector2 g)    => EllipseSdf(g, new Vector2(0f, 0.33f), new Vector2(0.14f, 0.11f));
-        float SleeveL(Vector2 g) => CapsuleSdf(g, new Vector2(-0.2f, 0.2f), new Vector2(-0.46f, -0.08f), 0.065f);   // flung out
-        float SleeveR(Vector2 g) => CapsuleSdf(g, new Vector2(0.2f, 0.2f), new Vector2(0.02f, -0.12f), 0.065f);     // folded across
+        float Body(Vector2 g)    => RoundBoxSdf(g, new Vector2(0f, -0.03f), new Vector2(0.27f, 0.3f), 0.05f);
+        float Hood(Vector2 g)    => EllipseSdf(g, new Vector2(0f, 0.35f), new Vector2(0.17f, 0.14f));   // lies flat, wide
+        float SleeveL(Vector2 g) => CapsuleSdf(g, new Vector2(-0.24f, 0.2f), new Vector2(-0.34f, -0.3f), 0.07f);
+        float SleeveR(Vector2 g) => CapsuleSdf(g, new Vector2(0.24f, 0.2f), new Vector2(0.34f, -0.3f), 0.07f);
+        float Pocket(Vector2 g)  => RoundBoxSdf(g, new Vector2(0f, -0.16f), new Vector2(0.19f, 0.08f), 0.03f);
         float Puff(float d, float h) => h * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(-d / 0.04f));
-        float Torso(Vector2 g) => Puff(Body(g), 0.03f) + Puff(Hood(g), 0.045f);
-        float Wrinkles(float x, float z) => 0.012f * Mathf.PerlinNoise(x * 9f + 3f, z * 9f) + Ridges(x * 3f, z * 3f) * 0.6f;
+        // the ribbed hem band: a slightly thicker strip along the bottom (soft, not a sawtooth)
+        float Hem(Vector2 g) => 0.003f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.25f, -0.28f, g.y));
+        float Torso(Vector2 g) => Puff(Body(g), 0.022f) + Puff(Hood(g), 0.018f)
+                                  + Puff(Pocket(g), 0.005f) + 0.0025f * Mathf.Exp(-Pocket(g) * Pocket(g) / 0.00002f) + Hem(g);
+        // distance to the hoodie's outline (negative inside), for a clean edge
+        float Outline(Vector2 g) => Mathf.Min(Mathf.Min(Body(g), Hood(g)), Mathf.Min(SleeveL(g), SleeveR(g)));
+
+        // ---- Loose and messy: the flat pattern above gets bent, twisted and rumpled on its way onto the bed ----
+        // One sleeve flung out, the other flopped in across the front, the hood fallen to one side,
+        // the body a bit twisted, no edge straight, and soft folds everywhere (drooping at the edges).
+        Vector2 Rot(Vector2 p, Vector2 pivot, float deg)
+        {
+            float a = deg * Mathf.Deg2Rad, c = Mathf.Cos(a), sn = Mathf.Sin(a);
+            Vector2 d = p - pivot;
+            return pivot + new Vector2(d.x * c - d.y * sn, d.x * sn + d.y * c);
+        }
+        Vector2 shL = new Vector2(-0.24f, 0.2f), cuffL = new Vector2(-0.34f, -0.3f);
+        Vector2 shR = new Vector2(0.24f, 0.2f),  cuffR = new Vector2(0.34f, -0.3f);
+        float Along(Vector2 g, Vector2 a, Vector2 b) => Mathf.Clamp01(Vector2.Dot(g - a, b - a) / (b - a).sqrMagnitude);
+        float PartOf(float partSdf, Vector2 g) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.01f, -0.04f, partSdf - Body(g)));
+        float FoldedR(Vector2 g) => PartOf(SleeveR(g), g) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Along(g, shR, cuffR) / 0.3f));
+        Vector2 Messy(Vector2 g)
+        {
+            Vector2 p = g;
+            float wl = PartOf(SleeveL(g), g) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Along(g, shL, cuffL) / 0.3f));
+            p = Vector2.Lerp(p, Rot(p, shL, -30f), wl);                       // left sleeve flung out
+            p = Vector2.Lerp(p, Rot(p, shR, -62f), FoldedR(g));               // right sleeve flopped in over the front
+            p = Vector2.Lerp(p, Rot(p, new Vector2(0f, 0.25f), 24f), PartOf(Hood(g), g));   // hood fallen sideways
+            p = Rot(p, Vector2.zero, 10f * g.y / 0.3f);                       // body twisted
+            p += new Vector2(Mathf.PerlinNoise(g.x * 2.3f + 5f, g.y * 2.3f) - 0.5f,
+                             Mathf.PerlinNoise(g.x * 2.3f, g.y * 2.3f + 11f) - 0.5f) * 0.05f;   // no straight edges
+            return p;
+        }
+        float Height(Vector2 g)
+        {
+            float edgeFall = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(-Outline(g) / 0.05f));   // edges droop onto the bed
+            float folds = 0.022f * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Vector2.Dot(g, new Vector2(0.8f, 0.6f)) * 13f + 1.3f)), 3f)
+                        + 0.016f * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Vector2.Dot(g, new Vector2(-0.5f, 0.86f)) * 17f + 0.4f)), 3f)
+                        + 0.02f * (Mathf.PerlinNoise(g.x * 4f + 7f, g.y * 4f + 2f) - 0.5f)
+                        + 0.006f * Mathf.PerlinNoise(g.x * 12f, g.y * 12f);
+            return Torso(g) + Puff(SleeveL(g), 0.03f) + Puff(SleeveR(g), 0.03f)
+                   + folds * edgeFall + 0.028f * FoldedR(g);                    // the folded sleeve lies on top
+        }
+        Vector3 origin = new Vector3(centre.x, 0f, centre.z);
+        Vector3 Place(Vector2 g, float lift)
+        {
+            Vector3 w = World(Messy(g));
+            w.x = Mathf.Clamp(w.x, top.min.x + 0.03f, top.max.x - 0.03f);
+            w.z = Mathf.Clamp(w.z, top.min.z + 0.03f, top.max.z - 0.03f);
+            w.y = surface(w.x, w.z) + 0.008f + Mathf.Max(0f, Height(g)) + lift;
+            return w - origin;
+        }
 
         var m = new PropMesh(3);   // 0 = fleece, 1 = zip, 2 = drawstrings
-        Vector3 origin = new Vector3(centre.x, 0f, centre.z);
-        m.Grid(centre.x - 0.55f, centre.x + 0.55f, centre.z - 0.55f, centre.z + 0.55f, 0.008f, 0, (x, z) =>
+        // (the grid runs over the flat pattern; each point is placed on the bed through Place.
+        //  The pattern's w runs toward the pillow, i.e. the other way to the grid's own second axis,
+        //  so it's read backwards: otherwise the cloth comes out mirrored, facing down, and invisible.)
+        m.Grid(-0.6f, 0.6f, -0.65f, 0.55f, 0.008f, 0, (a, b) =>
         {
-            Vector2 g = Garment(x, z);
-            float dl = SleeveL(g), dr = SleeveR(g);
-            if (Body(g) > 0f && Hood(g) > 0f && dl > 0f && dr > 0f) return null;   // not on the hoodie
-            float h = Torso(g) + Puff(dl, 0.035f) + Puff(dr, 0.035f);
-            float inside = Mathf.Clamp01(h / 0.02f);
-            return new Vector3(x, surface(x, z) + 0.004f + h + Wrinkles(x, z) * inside, z) - origin;
+            Vector2 g = new Vector2(a, -b);
+            float edge = Outline(g);
+            if (edge > 0.009f) return null;                    // not on the hoodie (one grid step outside is pulled onto the edge)
+            if (edge > 0f)
+            {
+                // just outside: pull the point onto the outline, so the edge is a smooth curve, not grid steps
+                const float e = 0.001f;
+                Vector2 grad = new Vector2(Outline(g + new Vector2(e, 0f)) - Outline(g - new Vector2(e, 0f)),
+                                           Outline(g + new Vector2(0f, e)) - Outline(g - new Vector2(0f, e)));
+                g -= grad.normalized * edge;
+            }
+            return Place(g, 0f);
         });
 
-        // The zip down the front (it disappears under the folded sleeve) and the two drawstrings.
-        Vector3 OnTorso(Vector2 g, float lift) { Vector3 w = World(g); w.y = surface(w.x, w.z) + 0.004f + Torso(g) + Wrinkles(w.x, w.z) + lift; return w - origin; }
-        m.Ribbon(Line(new Vector2(0f, -0.27f), new Vector2(0f, 0.24f), 40, g => OnTorso(g, 0.002f)), Vector3.up, 0.012f, 1);
+        // The zip right down the front (hem to neck, its pull hanging at the bottom) and the two drawstrings.
+        Vector3 OnTorso(Vector2 g, float lift) => Place(g, lift);
+        m.Ribbon(Line(new Vector2(0f, -0.33f), new Vector2(0f, 0.26f), 50, g => OnTorso(g, 0.002f)), Vector3.up, 0.01f, 1);
+        m.Ribbon(Line(new Vector2(0f, -0.33f), new Vector2(0f, -0.37f), 4, g => OnTorso(g, 0.003f)), Vector3.up, 0.012f, 1);
         foreach (float side in new[] { -1f, 1f })
-            m.Ribbon(Line(new Vector2(side * 0.04f, 0.24f), new Vector2(side * 0.055f, 0.08f), 16, g => OnTorso(g, 0.003f)), Vector3.up, 0.007f, 2);
+            m.Ribbon(Line(new Vector2(side * 0.05f, 0.28f), new Vector2(side * 0.07f, 0.13f), 16, g => OnTorso(g, 0.003f)), Vector3.up, 0.007f, 2);
 
         Texture2D fleece = GenTexture("Fleece", 256, (u, v) => 0.86f + 0.14f * (0.6f * TileNoise(u, v, 64, 1) + 0.4f * TileNoise(u, v, 16, 3)), false);
         Texture2D fleeceN = GenTexture("Fleece_Normal", 256, (u, v) => 0.55f * TileNoise(u, v, 64, 1) + 0.3f * TileNoise(u, v, 128, 2) + 0.15f * TileNoise(u, v, 16, 3), true, 4f);
-        Material green = TexturedMat("Hoodie_Green", new Color(0.50f, 0.58f, 0.27f), 0.05f, fleece, fleeceN, 0.15f, 0.6f);
+        Material green = TexturedMat("Hoodie_Green", new Color(0.46f, 0.5f, 0.12f), 0.05f, fleece, fleeceN, 0.15f, 0.6f);
+        green.SetColor("_BaseColor", new Color(0.46f, 0.5f, 0.12f));   // the olive from the photos
+        Material strings = Mat("Hoodie_Strings", new Color(0.5f, 0.54f, 0.16f), 0.05f);
 
         GameObject go = new GameObject("Hoodie", typeof(MeshFilter), typeof(MeshRenderer));
         Undo.RegisterCreatedObjectUndo(go, "Detail Props");
@@ -201,11 +271,159 @@ public static partial class BlockoutBuilder
         go.transform.position = origin;
         GameObjectUtility.SetStaticEditorFlags(go, GameObjectUtility.GetStaticEditorFlags(mattress.gameObject));
         go.GetComponent<MeshFilter>().sharedMesh = m.Build("Prop_Hoodie");
-        go.GetComponent<MeshRenderer>().sharedMaterials = new[] { green, ZipMetal, Bedding };
+        go.GetComponent<MeshRenderer>().sharedMaterials = new[] { green, ZipMetal, strings };
+
+        // The doodles: a thin layer just above the front, showing the drawings cut out of the photo.
+        Texture2D drawings = HoodieDrawingsTexture();
+        if (drawings == null) return;
+        const float u0 = -0.27f, u1 = 0.27f, w0 = -0.33f, w1 = 0.27f, step = 0.01f;
+        int nu = Mathf.RoundToInt((u1 - u0) / step) + 1, nw = Mathf.RoundToInt((w1 - w0) / step) + 1;
+        var dv = new List<Vector3>(); var duv = new List<Vector2>(); var dt = new List<int>();
+        for (int j = 0; j < nw; j++)
+            for (int i = 0; i < nu; i++)
+            {
+                Vector2 g = new Vector2(u0 + i * step, w0 + j * step);
+                dv.Add(OnTorso(g, 0.0015f));
+                // seen from the bed's foot the photo's left is the garment's +u side, so u runs backwards
+                duv.Add(new Vector2((u1 - g.x) / (u1 - u0), (g.y - w0) / (w1 - w0)));
+            }
+        for (int j = 0; j < nw - 1; j++)
+            for (int i = 0; i < nu - 1; i++)
+            {
+                Vector2 g = new Vector2(u0 + (i + 0.5f) * step, w0 + (j + 0.5f) * step);
+                if (Body(g) > -0.01f) continue;                          // only on the hoodie's front
+                int a = j * nu + i;
+                dt.AddRange(new[] { a, a + 1, a + nu, a + 1, a + nu + 1, a + nu });   // facing up
+            }
+        var dm = new Mesh { name = "Prop_HoodieDrawings" };
+        dm.SetVertices(dv); dm.SetUVs(0, duv); dm.SetTriangles(dt, 0);
+        dm.RecalculateNormals(); dm.RecalculateBounds();
+        string meshPath = "Assets/Models/Generated/Prop_HoodieDrawings.asset";
+        if (AssetDatabase.LoadAssetAtPath<Mesh>(meshPath) != null) AssetDatabase.DeleteAsset(meshPath);
+        AssetDatabase.CreateAsset(dm, meshPath);
+
+        Material ink = Mat("Hoodie_Drawings", Color.white, 0.1f);
+        ink.SetTexture("_BaseMap", drawings);
+        ink.SetColor("_BaseColor", Color.white);
+        ink.SetFloat("_AlphaClip", 1f);
+        ink.SetFloat("_Cutoff", 0.5f);
+        ink.EnableKeyword("_ALPHATEST_ON");
+        ink.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+        EditorUtility.SetDirty(ink);
+
+        GameObject drawGo = new GameObject("Hoodie_Drawings", typeof(MeshFilter), typeof(MeshRenderer));
+        drawGo.transform.SetParent(go.transform, false);
+        drawGo.GetComponent<MeshFilter>().sharedMesh = dm;
+        var drawRend = drawGo.GetComponent<MeshRenderer>();
+        drawRend.sharedMaterial = ink;
+        drawRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        drawRend.receiveGI = ReceiveGI.LightProbes;   // lit like the hoodie under it, without its own lightmap
+        GameObjectUtility.SetStaticEditorFlags(drawGo, StaticEditorFlags.BatchingStatic);
+    }
+
+    // Cuts the drawings off the front of my hoodie photo into a see-through texture (made once):
+    // the light paint strokes (cream outlines, the pink "CITY OF STARS") stay, the olive fleece,
+    // the zip (the hoodie has its own) and any bedding round the edges go clear.
+    static Texture2D HoodieDrawingsTexture()
+    {
+        string path = $"{GenTextureFolder}/Hoodie_Drawings.png";
+        if (!File.Exists(path))
+        {
+            string photo = Path.Combine(Application.dataPath, "..", "References", "hoodie_front.png");
+            if (!File.Exists(photo)) { Debug.LogWarning("No References/hoodie_front.png: the hoodie has no drawings."); return null; }
+            var src = new Texture2D(2, 2);
+            src.LoadImage(File.ReadAllBytes(photo));
+            // the hoodie's front in the photo (pixels from the top-left): below the hood to the hem
+            const float sx0 = 330f, sx1 = 1390f, sy0 = 760f, sy1 = 1870f, zipX = 862f;
+            const int size = 512;
+            var px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float fx = sx0 + (x + 0.5f) / size * (sx1 - sx0);
+                    float fyTop = sy0 + (1f - (y + 0.5f) / size) * (sy1 - sy0);
+                    Color c = src.GetPixelBilinear(fx / src.width, 1f - fyTop / src.height);
+                    float paint = Mathf.Max(Mathf.InverseLerp(0.3f, 0.42f, c.b), Mathf.InverseLerp(0.14f, 0.24f, c.r - c.g));
+                    if (c.b > c.r - 0.04f) paint = 0f;                    // lavender bedding, not paint
+                    if (Mathf.Abs(fx - zipX) < 28f) paint = 0f;           // the zip
+                    Color ink = Color.Lerp(c, Color.white, 0.15f);
+                    ink.a = paint;
+                    px[y * size + x] = ink;
+                }
+            UnityEngine.Object.DestroyImmediate(src);
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.SetPixels32(px);
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.alphaIsTransparency = true;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.maxTextureSize = 512;
+            importer.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
+    // ======================================================================
+    // My black utility backpack (a boxy training backpack): a squared-off main body, and on the front a
+    // tall pocket on the left, a flap pocket with a pull loop and a zipped pocket on the right, a wide
+    // zipped pocket across the bottom with a small label patch, a grab handle on top, zip pulls.
+    // It stands on the floor and leans back against the window wall. 'spot' = where (x, floor, wall z).
+    // ======================================================================
+    static void Backpack(Transform room, Transform parent, Vector3 spot)
+    {
+        RemoveByName(room, "MyBackpack");
+        const float w = 0.32f, h = 0.48f, d = 0.18f, lean = 8f;
+        var m = new PropMesh(3);   // 0 = black fabric, 1 = zips + pulls, 2 = label
+        float fz = -d / 2f;        // its front faces the room (-Z); the back is toward the wall
+        m.RoundBox(new Vector3(0f, h / 2f, 0f), new Vector3(w, h, d), 6f, 0, Quaternion.identity);
+        // front pockets
+        m.RoundBox(new Vector3(-0.075f, 0.3f,   fz - 0.014f), new Vector3(0.11f, 0.22f, 0.03f), 5f, 0, Quaternion.identity);   // tall left
+        m.RoundBox(new Vector3(0.072f,  0.39f,  fz - 0.01f),  new Vector3(0.12f, 0.07f, 0.022f), 5f, 0, Quaternion.identity);  // flap
+        m.RoundBox(new Vector3(0.072f,  0.282f, fz - 0.014f), new Vector3(0.12f, 0.1f, 0.03f), 5f, 0, Quaternion.identity);    // right
+        m.RoundBox(new Vector3(0f,      0.11f,  fz - 0.018f), new Vector3(0.28f, 0.15f, 0.04f), 5f, 0, Quaternion.identity);   // bottom
+        m.RoundBox(new Vector3(0.085f,  0.075f, fz - 0.039f), new Vector3(0.05f, 0.03f, 0.003f), 3f, 2, Quaternion.identity);  // label
+        // zips: across the bottom pocket, round the main compartment's top, and their pulls
+        m.Ribbon(new List<Vector3> { new Vector3(-0.125f, 0.172f, fz - 0.039f), new Vector3(0.125f, 0.172f, fz - 0.039f) }, Vector3.back, 0.006f, 1);
+        var top = new List<Vector3>();
+        for (int i = 0; i <= 12; i++) { float t = i / 12f; top.Add(new Vector3(Mathf.Lerp(-w / 2f + 0.03f, w / 2f - 0.03f, t), h + 0.001f, 0f)); }
+        m.Ribbon(top, Vector3.up, 0.006f, 1);
+        m.Cylinder(new Vector3(-0.11f, 0.17f, fz - 0.042f), new Vector3(-0.11f, 0.13f, fz - 0.044f), 0.004f, 1, 8);
+        m.Cylinder(new Vector3(0.0f, h + 0.002f, -0.01f), new Vector3(0.0f, h + 0.002f, -0.04f), 0.004f, 1, 8);
+        m.Cylinder(new Vector3(0.072f, 0.355f, fz - 0.023f), new Vector3(0.072f, 0.33f, fz - 0.026f), 0.005f, 0, 8);   // flap loop
+        // grab handle on top: a little arch
+        Vector3 prev = new Vector3(-0.05f, h, 0.02f);
+        for (int i = 1; i <= 6; i++)
+        {
+            float t = i / 6f;
+            Vector3 next = new Vector3(Mathf.Lerp(-0.05f, 0.05f, t), h + 0.035f * Mathf.Sin(t * Mathf.PI), 0.02f);
+            m.Cylinder(prev, next, 0.007f, 0, 8);
+            prev = next;
+        }
+
+        Texture2D twill = GenTexture("Twill", 256, (u, v) => 0.88f + 0.12f * (0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * (u + v) * 40f)), false);
+        Texture2D twillN = GenTexture("Twill_Normal", 256, (u, v) => 0.6f * (0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * (u + v) * 40f)) + 0.4f * TileNoise(u, v, 64, 4), true, 2.5f);
+        Material fabric = TexturedMat("Backpack_Black", new Color(0.06f, 0.06f, 0.07f), 0.2f, twill, twillN, 0.05f, 0.4f);
+        Material zips = Mat("Backpack_Zips", new Color(0.03f, 0.03f, 0.035f), 0.5f);
+        Material label = Mat("Backpack_Label", new Color(0.55f, 0.55f, 0.55f), 0.2f);
+
+        GameObject go = new GameObject("MyBackpack", typeof(MeshFilter), typeof(MeshRenderer));
+        Undo.RegisterCreatedObjectUndo(go, "Detail Props");
+        go.transform.SetParent(parent, true);
+        // leaning back: its top rests on the wall, its bottom a little out from it
+        float back = d / 2f + h * Mathf.Sin(lean * Mathf.Deg2Rad) + 0.01f;
+        go.transform.SetPositionAndRotation(new Vector3(spot.x, 0f, spot.z - back), Quaternion.Euler(lean, 0f, 0f));
+        go.GetComponent<MeshFilter>().sharedMesh = m.Build("Prop_Backpack");
+        go.GetComponent<MeshRenderer>().sharedMaterials = new[] { fabric, zips, label };
+        GameObjectUtility.SetStaticEditorFlags(go, GameObjectUtility.GetStaticEditorFlags(parent.gameObject) | StaticEditorFlags.ContributeGI | StaticEditorFlags.BatchingStatic);
+        BoxCollider col = go.AddComponent<BoxCollider>();
+        col.center = new Vector3(0f, h / 2f, 0f);
+        col.size = new Vector3(w, h, d);
     }
 
     // Height of the duvet's top at (x, z) in world space, smoothed (so things lie on it, not in it).
-    static Func<float, float, float> SurfaceHeight(Transform duvet, float fallback)
+    static Func<float, float, float> SurfaceHeight(Transform duvet, float fallback, int reach = 1)
     {
         const float cell = 0.02f;
         var top = new Dictionary<long, float>();
@@ -225,8 +443,8 @@ public static partial class BlockoutBuilder
         float Peak(int a, int b)
         {
             float best = float.MinValue;
-            for (int i = -1; i <= 1; i++)
-                for (int j = -1; j <= 1; j++)
+            for (int i = -reach; i <= reach; i++)
+                for (int j = -reach; j <= reach; j++)
                     if (top.TryGetValue(Key(a + i, b + j), out float y) && y > best) best = y;
             return best > float.MinValue ? best : fallback;
         }
@@ -242,39 +460,89 @@ public static partial class BlockoutBuilder
     // ======================================================================
     // Jacket hanging from the coat hook by the front door
     // ======================================================================
+    // Hung up the way a real jacket is: by the little fabric hanging loop inside its collar, which you can
+    // see as a ring over the hook's arm. The collar is pinched up to that loop, the shoulders slope steeply
+    // away from it, the body and sleeves hang straight down, and the fabric falls in folds fanning out from
+    // the loop. The hood hangs down the back, against the wall. The hook is a real one now too: a round
+    // wall plate with an arm curving up at the tip.
     static void Jacket(Transform jacket, Transform hook)
     {
+        // Where the wall is: the old hook box stuck out 5 cm from it; the new hook's origin is on the wall.
+        MeshFilter hookMesh = hook.GetComponent<MeshFilter>();
+        bool newHook = hookMesh != null && hookMesh.sharedMesh != null && hookMesh.sharedMesh.name == "Prop_CoatHook";
         Vector3 hp = hook.position;
-        float wallX = hp.x - hook.lossyScale.x / 2f;            // the wall the hook is screwed into faces +X
-        Vector3 pivot = new Vector3(wallX, hp.y - 0.01f, hp.z);
+        float wallX = newHook ? hp.x : hp.x - hook.lossyScale.x / 2f;   // the wall faces +X
+        Vector3 wallPoint = new Vector3(wallX, hp.y, hp.z);
 
-        // Flat garment coordinates: u along the wall (world Z), v down from the hook (world Y).
-        float HoodD(Vector2 g)   => EllipseSdf(g, new Vector2(0f, -0.07f), new Vector2(0.1f, 0.085f));
-        float BodyD(Vector2 g)   => SmoothMin(RoundBoxSdf(g, new Vector2(0f, -0.26f), new Vector2(0.19f, 0.13f), 0.07f),
-                                              RoundBoxSdf(g, new Vector2(0f, -0.58f), new Vector2(0.205f, 0.26f), 0.03f), 0.05f);
-        float SleeveD(Vector2 g, float s) => CapsuleSdf(g, new Vector2(s * 0.185f, -0.2f), new Vector2(s * 0.2f, -0.76f), 0.058f);
-        float Puff(float d, float h) => h * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(-d / 0.035f));
-        float Torso(Vector2 g) => Puff(HoodD(g), 0.07f) + Puff(BodyD(g), 0.055f + 0.02f * Mathf.Clamp01(-g.y / 0.8f));
-        float Folds(Vector2 g)
+        // ---- the hook: wall plate, arm, upturned tip ----
+        var hk = new PropMesh(1);
+        hk.Cylinder(Vector3.zero, new Vector3(0.008f, 0f, 0f), 0.018f, 0);
+        hk.Cylinder(new Vector3(0.006f, 0f, 0f), new Vector3(0.055f, 0.01f, 0f), 0.0065f, 0, 12);
+        hk.Cylinder(new Vector3(0.053f, 0.008f, 0f), new Vector3(0.06f, 0.03f, 0f), 0.0065f, 0, 12);
+        Use(hook, hk.Build("Prop_CoatHook"), new[] { Chrome }, wallPoint, null);
+
+        // ---- the jacket, in flat coordinates: u along the wall (world Z), v down from the hook ----
+        Vector3 pivot = wallPoint;
+        const float loopX = 0.04f, loopY = -0.014f, loopR = 0.022f;     // the hanging loop, round the arm
+        const float collarTop = loopY - loopR + 0.004f;
+        float CollarD(Vector2 g)    => CapsuleSdf(g, new Vector2(0f, collarTop - 0.01f), new Vector2(0f, -0.13f), 0.035f);
+        // shoulders: a curve bulging up and out from the neck to the shoulder (two joined segments),
+        // so they round off like fabric draped over a shoulder instead of a straight, sharp slope
+        float ShoulderD(Vector2 g, float s) => Mathf.Min(
+            CapsuleSdf(g, new Vector2(s * 0.03f, collarTop - 0.025f), new Vector2(s * 0.12f, -0.085f), 0.055f),
+            CapsuleSdf(g, new Vector2(s * 0.12f, -0.085f), new Vector2(s * 0.185f, -0.2f), 0.06f));
+        float ChestD(Vector2 g)     => RoundBoxSdf(g, new Vector2(0f, -0.21f), new Vector2(0.14f, 0.1f), 0.08f);
+        float BodyD(Vector2 g)      => RoundBoxSdf(g, new Vector2(0f, -0.54f), new Vector2(0.2f, 0.31f), 0.04f);
+        float SleeveD(Vector2 g, float s) => CapsuleSdf(g, new Vector2(s * 0.2f, -0.26f), new Vector2(s * 0.215f, -0.78f), 0.055f);
+        float Main(Vector2 g) => SmoothMin(SmoothMin(SmoothMin(CollarD(g), ChestD(g), 0.07f),
+                                                     Mathf.Min(ShoulderD(g, -1f), ShoulderD(g, 1f)), 0.08f), BodyD(g), 0.08f);
+        // sleeves blend into the shoulders smoothly too (no corner where they meet)
+        float Outline(Vector2 g) => SmoothMin(Main(g), Mathf.Min(SleeveD(g, -1f), SleeveD(g, 1f)), 0.05f);
+        float Puff(float d, float h) => h * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(-d / 0.05f));   // wide, soft roll at every edge
+
+        // How far each point stands out from the wall.
+        float Depth(Vector2 g)
         {
-            float hang = Mathf.Clamp01(-g.y / 0.85f);
-            return 0.012f * hang * (0.5f + 0.5f * Mathf.Sin(g.x * 38f + 3f * Mathf.PerlinNoise(g.y * 2f, 4.2f)))
-                 + Ridges(g.x * 2f + 7f, g.y * 2f) * 0.4f;
+            float hang = Mathf.Clamp01(-g.y / 0.4f);
+            float held = 0.035f * Mathf.Clamp01(1f - (collarTop - g.y) / 0.25f);   // the top is held off the wall by the hook
+            float d = held + Puff(Main(g), 0.045f) * Mathf.Lerp(0.35f, 1f, hang)
+                    + Puff(SleeveD(g, -1f), 0.035f) + Puff(SleeveD(g, 1f), 0.035f);
+            // folds fanning down from the loop, deeper further down
+            Vector2 fromLoop = g - new Vector2(0f, collarTop);
+            float ang = Mathf.Atan2(fromLoop.x, -fromLoop.y), r = fromLoop.magnitude;
+            float folds = 0.014f * Mathf.Clamp01(r / 0.35f) * (0.5f + 0.5f * Mathf.Sin(ang * 16f + 2.5f * Mathf.PerlinNoise(r * 4f, 1.3f)))
+                        + Ridges(g.x * 2f + 7f, g.y * 2f) * 0.3f;
+            return d + folds * Mathf.Clamp01(-Outline(g) / 0.03f);
         }
 
         var m = new PropMesh(2);   // 0 = jacket fabric, 1 = zips
-        m.Grid(-0.32f, 0.32f, -0.9f, 0.02f, 0.008f, 0, (u, v) =>
+        m.Grid(-0.32f, 0.32f, -0.9f, 0.02f, 0.006f, 0, (u, v) =>
         {
             Vector2 g = new Vector2(u, v);
-            float dl = SleeveD(g, -1f), dr = SleeveD(g, 1f);
-            if (HoodD(g) > 0f && BodyD(g) > 0f && dl > 0f && dr > 0f) return null;
-            float depth = Torso(g) + Puff(dl, 0.035f) + Puff(dr, 0.035f);
-            depth += Folds(g) * Mathf.Clamp01(depth / 0.02f);
-            return new Vector3(depth + 0.002f, v, u);          // out from the wall, down, along
+            float edge = Outline(g);
+            if (edge > 0.007f) return null;
+            if (edge > 0f)
+            {
+                // pull the edge points onto the outline: a smooth edge, not grid steps
+                const float e = 0.001f;
+                Vector2 grad = new Vector2(Outline(g + new Vector2(e, 0f)) - Outline(g - new Vector2(e, 0f)),
+                                           Outline(g + new Vector2(0f, e)) - Outline(g - new Vector2(0f, e)));
+                g -= grad.normalized * edge;
+            }
+            return new Vector3(Depth(g) + 0.002f, g.y, g.x);          // out from the wall, down, along
         });
 
+        // The hanging loop: a fabric ring round the hook's arm, facing the room.
+        var loop = new List<Vector3>();
+        for (int i = 0; i <= 28; i++)
+        {
+            float t = i / 28f * Mathf.PI * 2f;
+            loop.Add(new Vector3(loopX, loopY + loopR * Mathf.Sin(t), loopR * Mathf.Cos(t)));
+        }
+        m.Ribbon(loop, Vector3.right, 0.009f, 0);
+
         // Front zip, and the two slanted pocket zips.
-        Vector3 OnFront(Vector2 g, float lift) => new Vector3(Torso(g) + Folds(g) + 0.002f + lift, g.y, g.x);
+        Vector3 OnFront(Vector2 g, float lift) => new Vector3(Depth(g) + 0.002f + lift, g.y, g.x);
         m.Ribbon(Line(new Vector2(0f, -0.15f), new Vector2(0f, -0.84f), 50, g => OnFront(g, 0.002f)), Vector3.right, 0.012f, 1);
         foreach (float s in new[] { -1f, 1f })
             m.Ribbon(Line(new Vector2(s * 0.09f, -0.5f), new Vector2(s * 0.13f, -0.66f), 12, g => OnFront(g, 0.002f)), Vector3.right, 0.008f, 1);
